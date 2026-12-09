@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VehicleMaintenanceTracker.Api/VehicleMaintenanceTracker.Api.csproj" />
+    <Project Path="src/VehicleMaintenanceTracker.Application/VehicleMaintenanceTracker.Application.csproj" />
+    <Project Path="src/VehicleMaintenanceTracker.Domain/VehicleMaintenanceTracker.Domain.csproj" />
+    <Project Path="src/VehicleMaintenanceTracker.Infrastructure/VehicleMaintenanceTracker.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VehicleMaintenanceTracker.Api.IntegrationTests/VehicleMaintenanceTracker.Api.IntegrationTests.csproj" />
+    <Project Path="tests/VehicleMaintenanceTracker.Domain.Tests/VehicleMaintenanceTracker.Domain.Tests.csproj" />
+  </Folder>
+</Solution>

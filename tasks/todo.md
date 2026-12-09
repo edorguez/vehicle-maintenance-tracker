@@ -2,16 +2,16 @@
 
 Source: `tasks/plan.md`. Tick a box only after its verification passed. Full model ids belong in the **Model** field. Commands run from the repository root.
 
-## [ ] Task 1: Backend solution skeleton
+## [x] Task 1: Backend solution skeleton
 
 Create the four projects, two test projects, shared build settings, central package versions, pinned local `dotnet-ef` tool manifest, health live endpoint and the shared ProblemDetails setup.
 
 **Acceptance criteria:**
-- [ ] Layer references match `SPEC.md`
-- [ ] `/health/live` returns 200
-- [ ] Warnings are errors
-- [ ] `dotnet tool restore` installs the pinned EF tool
-- [ ] Domain has no package dependencies
+- [x] Layer references match `SPEC.md`
+- [x] `/health/live` returns 200
+- [x] Warnings are errors
+- [x] `dotnet tool restore` installs the pinned EF tool
+- [x] Domain has no package dependencies
 
 **Verification:** `dotnet build backend/VehicleMaintenanceTracker.slnx -warnaserror`; `dotnet test backend/VehicleMaintenanceTracker.slnx`
 **Dependencies:** None

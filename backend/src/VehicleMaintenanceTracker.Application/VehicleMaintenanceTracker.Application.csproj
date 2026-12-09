@@ -1,0 +1,7 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../VehicleMaintenanceTracker.Domain/VehicleMaintenanceTracker.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

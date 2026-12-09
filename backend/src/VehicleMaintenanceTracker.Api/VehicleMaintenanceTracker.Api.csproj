@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="../VehicleMaintenanceTracker.Application/VehicleMaintenanceTracker.Application.csproj" />
+    <ProjectReference Include="../VehicleMaintenanceTracker.Infrastructure/VehicleMaintenanceTracker.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

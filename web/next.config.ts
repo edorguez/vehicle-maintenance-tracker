@@ -12,6 +12,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   turbopack: {
     // Keep Turbopack rooted at web/ even if a parent directory has a lockfile.
     root: process.cwd(),

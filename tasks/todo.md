@@ -34,17 +34,17 @@ Next.js app with Tailwind theme, self-hosted fonts, lint, typecheck, Vitest, Tes
 **Files likely touched:** `web/package.json`, `web/next.config.ts`, `web/src/app/globals.css`, `web/src/app/layout.tsx`, `web/vitest.config.ts`
 **Scope:** M · **Model:** `opencode-go/deepseek-v4.1-flash`
 
-## [ ] Task 3: Docker Compose walking skeleton
+## [x] Task 3: Docker Compose walking skeleton
 
 Run db, api and web together; add DbContext, readiness check, status endpoint, OpenAPI and Scalar.
 
 **Acceptance criteria:**
-- [ ] `docker compose up --build` is healthy with no `.env`
-- [ ] `GET localhost:8080/health/ready` returns 200
-- [ ] `GET localhost:3000/api/v1/status` returns 200 through the web rewrite
-- [ ] `/openapi/v1.json` and `/scalar` load
-- [ ] The initial generated API client is committed and `gen:api:check` passes
-- [ ] Docker rules in `SPEC.md` are followed, including localhost-only published ports and persisted Data Protection keys
+- [x] `docker compose up --build` is healthy with no `.env`
+- [x] `GET localhost:8080/health/ready` returns 200
+- [x] `GET localhost:3000/api/v1/status` returns 200 through the web rewrite
+- [x] `/openapi/v1.json` and `/scalar` load
+- [x] The initial generated API client is committed and `gen:api:check` passes
+- [x] Docker rules in `SPEC.md` are followed, including localhost-only published ports and persisted Data Protection keys
 
 **Verification:** `docker compose up --build -d --wait`; curl both URLs plus OpenAPI and Scalar; `pnpm -C web gen:api:check`; `docker compose down -v`
 **Dependencies:** 1, 2

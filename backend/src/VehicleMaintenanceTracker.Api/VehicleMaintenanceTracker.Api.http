@@ -1,0 +1,16 @@
+@baseUrl = http://localhost:8080
+
+### Liveness: the process can serve requests
+GET {{baseUrl}}/health/live
+
+### Readiness: the process can reach PostgreSQL
+GET {{baseUrl}}/health/ready
+
+### Status: used through the web rewrite by the browser
+GET {{baseUrl}}/api/v1/status
+
+### OpenAPI document consumed by the generated client
+GET {{baseUrl}}/openapi/v1.json
+
+### Scalar API reference
+GET {{baseUrl}}/scalar

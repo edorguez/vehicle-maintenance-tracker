@@ -1,0 +1,146 @@
+name: CI
+
+# Feature branches are validated through pull_request; main is validated on push.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: no job writes to the repository or its issues.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "true"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+      - name: Build (warnings are errors)
+        run: dotnet build backend/VehicleMaintenanceTracker.slnx -warnaserror
+      - name: Format
+        run: dotnet format backend/VehicleMaintenanceTracker.slnx --verify-no-changes
+      # Integration tests use Testcontainers, so they need the runner's Docker.
+      - name: Test
+        run: dotnet test backend/VehicleMaintenanceTracker.slnx
+
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.28.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install
+        run: pnpm -C web install --frozen-lockfile
+      - name: Lint
+        run: pnpm -C web lint
+      - name: Typecheck
+        run: pnpm -C web typecheck
+      - name: Test
+        run: pnpm -C web test
+      - name: Build
+        run: pnpm -C web build
+
+  compose:
+    name: Compose and generated client
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.28.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install
+        run: pnpm -C web install --frozen-lockfile
+      - name: Start the stack
+        run: docker compose up --build --detach --wait
+      - name: Check the walking skeleton
+        run: |
+          set -eux
+          curl -fsS http://localhost:8080/health/ready
+          curl -fsS http://localhost:3000/api/v1/status
+          curl -fsS http://localhost:8080/openapi/v1.json > /dev/null
+          curl -fsSL http://localhost:8080/scalar > /dev/null
+      - name: Generated client is current
+        run: pnpm -C web gen:api:check
+      - name: Compose logs
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes
+
+  dependencies:
+    name: Dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+      - name: Restore
+        run: dotnet restore backend/VehicleMaintenanceTracker.slnx
+      - name: Vulnerable NuGet packages
+        run: |
+          dotnet list backend/VehicleMaintenanceTracker.slnx package \
+            --vulnerable --include-transitive --format json > vulnerabilities.json
+          if ! jq -e '[.. | objects | .vulnerabilities? // empty] | length == 0' vulnerabilities.json; then
+            echo "Vulnerable packages found:"
+            jq -r '.. | objects | select(.vulnerabilities != null) | "\(.id) \(.resolvedVersion)"' vulnerabilities.json
+            exit 1
+          fi
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.28.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install
+        run: pnpm -C web install --frozen-lockfile
+      - name: Vulnerable npm packages
+        run: pnpm -C web audit --audit-level high
+
+  secrets:
+    name: Secret history
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The scanner needs the full history, not just the pull request diff.
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: 8.30.1
+          # Personal repository: no license key. Comments need extra permissions.
+          GITLEAKS_ENABLE_COMMENTS: "false"

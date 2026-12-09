@@ -18,16 +18,16 @@ Create the four projects, two test projects, shared build settings, central pack
 **Files likely touched:** `backend/VehicleMaintenanceTracker.slnx`, `backend/Directory.*.props`, `backend/src/*/*.csproj`, `backend/src/VehicleMaintenanceTracker.Api/Program.cs`, `.config/dotnet-tools.json`
 **Scope:** M · **Model:** `opencode-go/glm-5.3`
 
-## [ ] Task 2: Web skeleton with design tokens
+## [x] Task 2: Web skeleton with design tokens
 
 Next.js app with Tailwind theme, self-hosted fonts, lint, typecheck, Vitest, Testing Library and the `/api` rewrite.
 
 **Acceptance criteria:**
-- [ ] Tokens from `DESIGN.md` exist once as CSS variables and are reused by UI and 3D
-- [ ] lint, typecheck, test and build pass
-- [ ] Exact versions are pinned
-- [ ] `gen:api` and `gen:api:check` scripts are configured with the pinned generator
-- [ ] No `any` or suppression comments
+- [x] Tokens from `DESIGN.md` exist once as CSS variables and are reused by UI and 3D
+- [x] lint, typecheck, test and build pass
+- [x] Exact versions are pinned
+- [x] `gen:api` and `gen:api:check` scripts are configured with the pinned generator
+- [x] No `any` or suppression comments
 
 **Verification:** `pnpm -C web lint && pnpm -C web typecheck && pnpm -C web test && pnpm -C web build`
 **Dependencies:** None

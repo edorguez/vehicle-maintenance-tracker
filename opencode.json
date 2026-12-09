@@ -1,0 +1,21 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "chrome-devtools": {
+        "type": "local",
+        "command": [
+          "/opt/homebrew/opt/node/bin/node",
+          "/opt/homebrew/lib/node_modules/npm/bin/npx-cli.js",
+          "-y",
+          "chrome-devtools-mcp@1.16.0",
+          "--isolated"
+        ],
+        "environment": {
+          "DISABLE_TELEMETRY": "1",
+          "PATH": "/opt/homebrew/opt/node/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+        }
+      }
+    }
+  }
+}

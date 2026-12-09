@@ -1,0 +1,538 @@
+# Tasks: Vehicle Maintenance Tracker V1
+
+Source: `tasks/plan.md`. Tick a box only after its verification passed. Full model ids belong in the **Model** field. Commands run from the repository root.
+
+## [ ] Task 1: Backend solution skeleton
+
+Create the four projects, two test projects, shared build settings, central package versions, pinned local `dotnet-ef` tool manifest, health live endpoint and the shared ProblemDetails setup.
+
+**Acceptance criteria:**
+- [ ] Layer references match `SPEC.md`
+- [ ] `/health/live` returns 200
+- [ ] Warnings are errors
+- [ ] `dotnet tool restore` installs the pinned EF tool
+- [ ] Domain has no package dependencies
+
+**Verification:** `dotnet build backend/VehicleMaintenanceTracker.slnx -warnaserror`; `dotnet test backend/VehicleMaintenanceTracker.slnx`
+**Dependencies:** None
+**Files likely touched:** `backend/VehicleMaintenanceTracker.slnx`, `backend/Directory.*.props`, `backend/src/*/*.csproj`, `backend/src/VehicleMaintenanceTracker.Api/Program.cs`, `.config/dotnet-tools.json`
+**Scope:** M · **Model:** `opencode-go/glm-5.3`
+
+## [ ] Task 2: Web skeleton with design tokens
+
+Next.js app with Tailwind theme, self-hosted fonts, lint, typecheck, Vitest, Testing Library and the `/api` rewrite.
+
+**Acceptance criteria:**
+- [ ] Tokens from `DESIGN.md` exist once as CSS variables and are reused by UI and 3D
+- [ ] lint, typecheck, test and build pass
+- [ ] Exact versions are pinned
+- [ ] `gen:api` and `gen:api:check` scripts are configured with the pinned generator
+- [ ] No `any` or suppression comments
+
+**Verification:** `pnpm -C web lint && pnpm -C web typecheck && pnpm -C web test && pnpm -C web build`
+**Dependencies:** None
+**Files likely touched:** `web/package.json`, `web/next.config.ts`, `web/src/app/globals.css`, `web/src/app/layout.tsx`, `web/vitest.config.ts`
+**Scope:** M · **Model:** `opencode-go/deepseek-v4.1-flash`
+
+## [ ] Task 3: Docker Compose walking skeleton
+
+Run db, api and web together; add DbContext, readiness check, status endpoint, OpenAPI and Scalar.
+
+**Acceptance criteria:**
+- [ ] `docker compose up --build` is healthy with no `.env`
+- [ ] `GET localhost:8080/health/ready` returns 200
+- [ ] `GET localhost:3000/api/v1/status` returns 200 through the web rewrite
+- [ ] `/openapi/v1.json` and `/scalar` load
+- [ ] The initial generated API client is committed and `gen:api:check` passes
+- [ ] Docker rules in `SPEC.md` are followed, including localhost-only published ports and persisted Data Protection keys
+
+**Verification:** `docker compose up --build -d --wait`; curl both URLs plus OpenAPI and Scalar; `pnpm -C web gen:api:check`; `docker compose down -v`
+**Dependencies:** 1, 2
+**Files likely touched:** `compose.yaml`, `backend/Dockerfile`, `web/Dockerfile`, `.env.example`, `VehicleMaintenanceTrackerDbContext`, status endpoint and test, generated client
+**Scope:** M · **Model:** `opencode-go/deepseek-v4.1-flash`
+
+## [ ] Task 4: Continuous integration
+
+GitHub Actions for backend, web, Compose build, dependency checks and secret scanning.
+
+**Acceptance criteria:**
+- [ ] Runs on push and pull request
+- [ ] Fails on warnings, test failures, stale generated output, audit findings or secrets
+- [ ] Uses a private GitHub remote created before this task
+- [ ] Third-party Actions are pinned
+
+**Verification:** A green run on GitHub in the private repository
+**Dependencies:** 3
+**Files likely touched:** `.github/workflows/ci.yml`
+**Scope:** S · **Model:** `opencode-go/deepseek-v4.1-flash`
+
+### Checkpoint after Task 4
+- [ ] Tests and builds pass
+- [ ] Clean clone runs; CI is green
+- [ ] Owner approves before continuing
+
+## [ ] Task 5: 3D car spike with fake data
+
+Procedural X-ray car with one named group per catalog key, orbit, hover label, click selection, store and no-WebGL fallback.
+
+**Acceptance criteria:**
+- [ ] Every part, fluid and untracked key in `docs/domain.md` is hoverable and selectable
+- [ ] The body shell is selectable without blocking smaller parts
+- [ ] Statuses come from a local fixture
+- [ ] Measured 10-second idle sample is about 60 fps and under 150 draw calls on the recorded laptop/browser
+- [ ] Unit test proves every catalog key has a mesh
+
+**Verification:** Manual browser check with Chrome DevTools MCP screenshots and performance trace; `pnpm -C web test`
+**Dependencies:** 2
+**Files likely touched:** `web/src/features/garage/three/*`, `web/src/features/garage/store.ts`, `web/src/app/garage/page.tsx`
+**Scope:** L (split shell and parts if needed) · **Model:** `opencode-go/kimi-k3.1-pro`
+
+### Checkpoint after Task 5
+- [ ] Tests and builds pass
+- [ ] **3D go/no-go:** the car is good enough to continue or is simplified now
+- [ ] Owner approves before continuing
+
+## [ ] Task 6: Register, sign in, sign out API
+
+Identity with cookie auth, UUIDv7 user ids, CSRF header, lockout, rate limit, ProblemDetails and the first migration. Scope is register/login/logout/me.
+
+**Acceptance criteria:**
+- [ ] Register, login, logout and me endpoints in `docs/api.md` behave as documented
+- [ ] Missing CSRF returns 403; auth failures return 401, never a redirect
+- [ ] Password policy, lockout, rate limiting and cookie attributes are tested
+- [ ] Data Protection keys persist across an API restart
+- [ ] Integration tests cover success, failure, CSRF, ownership and duplicate email
+
+**Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`
+**Dependencies:** 3
+**Files likely touched:** `Infrastructure/Identity`, migrations, `Api/Endpoints/AuthEndpoints.cs`, tests
+**Scope:** M · **Model:** `opencode-go/glm-5.3`
+
+## [ ] Task 7: Demo account sign-in API
+
+Seed the demo user and add `/auth/demo`. The vehicle and history arrive in Tasks 9 and 17.
+
+**Acceptance criteria:**
+- [ ] One call signs in
+- [ ] 404 when `Demo__Enabled=false`
+- [ ] Seeding twice creates nothing
+- [ ] Demo password is checked against the documented policy
+
+**Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`
+**Dependencies:** 6
+**Files likely touched:** `Infrastructure/Seeding`, `AuthEndpoints.cs`, tests
+**Scope:** S · **Model:** `opencode-go/glm-5.3`
+
+## [ ] Task 8: Login and register screens
+
+Forms, generated API client, route protection and "Explore demo". No animation yet.
+
+**Acceptance criteria:**
+- [ ] Demo button reaches a signed-in page
+- [ ] Field errors from the API are shown
+- [ ] Signed-out users are sent to `/login`
+- [ ] Generated client is committed and `gen:api:check` passes
+
+**Verification:** `pnpm -C web test`; `pnpm -C web gen:api:check`; manual flow in compose
+**Dependencies:** 7
+**Files likely touched:** `web/src/app/login`, `web/src/app/register`, `web/src/features/auth/*`, `web/src/lib/api/*`
+**Scope:** M · **Model:** `opencode-go/glm-5.3`
+
+## [ ] Task 9: Vehicle API
+
+Vehicle aggregate: create, read and update vehicle details. Odometer update arrives with the highest-record floor once records exist.
+
+**Acceptance criteria:**
+- [ ] Vehicle invariants in `docs/domain.md` are enforced
+- [ ] Second vehicle returns 409
+- [ ] Ownership and CSRF tests pass
+- [ ] No `owner_id` is accepted from the client
+
+**Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`
+**Dependencies:** 6
+**Files likely touched:** `Domain/Vehicles`, `Application/Vehicles`, Infrastructure configuration and migration, endpoints, tests
+**Scope:** M · **Model:** `opencode-go/glm-5.3`
+
+## [ ] Task 10: Onboarding, app shell and sign-out
+
+Onboarding form, header navigation, odometer update and a sign-out control that clears all user-scoped query caches.
+
+**Acceptance criteria:**
+- [ ] Accounts without a car are sent to `/onboarding`
+- [ ] "Log service" appears on authenticated vehicle routes, not onboarding
+- [ ] Odometer updates from the header and health can refresh
+- [ ] Sign-out clears cached data before returning to `/login`
+- [ ] Login survives reload and an API restart in the compose stack
+
+**Verification:** Component test; manual compose flow: login → reload → API restart → reload → sign-out
+**Dependencies:** 8, 9
+**Files likely touched:** `web/src/app/onboarding`, `web/src/components/shell/*`, odometer component, auth cache reset
+**Scope:** M · **Model:** `opencode-go/glm-5.3`
+
+### Checkpoint after Task 10
+- [ ] Tests and builds pass
+- [ ] Register → onboarding → garage and demo login work in Docker
+- [ ] Session survives reload and API restart; sign-out works
+- [ ] Owner approves before continuing
+
+## [ ] Task 11: Catalog and health rules (test-first)
+
+Component catalog, ServiceInterval and HealthCalculator. Pure domain.
+
+**Acceptance criteria:**
+- [ ] Every required test in `docs/domain.md` is written first and passes
+- [ ] No framework references in Domain
+- [ ] `GET /catalog` returns the catalog
+- [ ] Domain line coverage is at least 90%
+
+**Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx` with the pinned coverage command and threshold
+**Dependencies:** 9
+**Files likely touched:** `Domain/Components/*`, Domain tests, `Api/Endpoints/CatalogEndpoints.cs`
+**Scope:** M · **Model:** `opencode-go/glm-5.3`
+
+## [ ] Task 12: Create and list service records API
+
+ServiceRecord aggregate with components, pagination, filters, deterministic ordering and odometer raising.
+
+**Acceptance criteria:**
+- [ ] Zero components is valid
+- [ ] Higher mileage raises the odometer
+- [ ] Filters, pagination and ownership are tested
+- [ ] Filter validation and date inclusivity match `docs/api.md`
+
+**Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`; regenerate client
+**Dependencies:** 11
+**Files likely touched:** `Domain/Records`, `Application/Records`, configuration and migration, endpoints, tests
+**Scope:** M · **Model:** `opencode-go/glm-5.3`
+
+## [ ] Task 13: Read, update and delete record API
+
+Finish record CRUD and mutation consistency.
+
+**Acceptance criteria:**
+- [ ] Validation matches create
+- [ ] Another user's record returns 404
+- [ ] Updating to higher mileage raises the odometer; lowering or deleting never lowers it
+- [ ] Generated client is regenerated and committed
+
+**Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`; `pnpm -C web gen:api:check`
+**Dependencies:** 12
+**Files likely touched:** `Application/Records`, endpoints, tests, generated client
+**Scope:** S · **Model:** `opencode-go/glm-5.3`
+
+## [ ] Task 14: Log service form
+
+Drawer or dialog available on every authenticated vehicle route, for create and edit.
+
+**Acceptance criteria:**
+- [ ] All fields of US-4
+- [ ] Component multi-select grouped Parts, Fluids, Other
+- [ ] Invalid input is blocked with clear field messages
+- [ ] Record mutations invalidate records, health, vehicle, component history and costs
+
+**Verification:** Component tests; manual save and edit
+**Dependencies:** 10, 13
+**Files likely touched:** `features/history/log-service-form.tsx`, schema, shell integration
+**Scope:** M · **Model:** `opencode-go/glm-5.3`
+
+## [ ] Task 15: History screen
+
+Timeline with filters, edit and delete.
+
+**Acceptance criteria:**
+- [ ] Filters work and survive reload via the URL
+- [ ] Delete asks for confirmation
+- [ ] Loading, empty and error states
+- [ ] Edit/delete updates health and totals
+
+**Verification:** Component test; manual flow; `pnpm -C web test`
+**Dependencies:** 13, 14
+**Files likely touched:** `web/src/app/history`, `web/src/features/history/*`
+**Scope:** M · **Model:** `opencode-go/glm-5.3`
+
+### Checkpoint after Task 15
+- [ ] Tests and builds pass
+- [ ] Record create, edit, delete and filters work end to end
+- [ ] Owner approves before continuing
+
+## [ ] Task 16: Health and issues API
+
+`/vehicle/health` for components plus report and delete problem. Renewal attention is added in Task 22.
+
+**Acceptance criteria:**
+- [ ] Component response matches `docs/api.md`; renewal attention remains empty until Task 22
+- [ ] Issue open/resolve/reopen rules and duplicate 409 are tested
+- [ ] Untracked components cannot receive issues
+- [ ] No N+1 queries
+- [ ] Summary counts and attention ordering match `docs/domain.md`
+
+**Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`; inspect SQL log; regenerate client
+**Dependencies:** 11, 13
+**Files likely touched:** `Application/Health`, `Domain/Issues`, migration, endpoints, tests
+**Scope:** M · **Model:** `opencode-go/glm-5.3`
+
+## [ ] Task 17: Demo history seed
+
+Seed the demo car, records and issue relative to today. Renewals arrive in Task 22.
+
+**Acceptance criteria:**
+- [ ] Integration test asserts every expected status in `docs/domain.md`
+- [ ] Seeding is idempotent and does not resurrect deleted records
+- [ ] Demo account depends on Task 7
+
+**Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`; `docker compose down -v && docker compose up --build -d --wait`
+**Dependencies:** 7, 16
+**Files likely touched:** `Infrastructure/Seeding/*`, tests
+**Scope:** S · **Model:** `opencode-go/glm-5.3`
+
+## [ ] Task 18: Component panel and Parts/Fluids pill
+
+Rows with bars for parts, tank gauges for fluids, untracked rows, needs-attention rail and states.
+
+**Acceptance criteria:**
+- [ ] Status shows symbol, text and color
+- [ ] Untracked parts show Untracked and remain selectable
+- [ ] Pill is keyboard operable
+- [ ] New-user state keeps all 13 tracked rows plus untracked rows and a first-service prompt
+- [ ] Loading, empty and error states are present
+
+**Verification:** Component tests; Chrome DevTools screenshots
+**Dependencies:** 16, 17
+**Files likely touched:** `features/garage/panel/*`, `web/src/app/garage/page.tsx`
+**Scope:** M · **Model:** `opencode-go/glm-5.3`
+
+## [ ] Task 19: Wire the 3D car to live data
+
+Replace the fixture; sync hover and selection between the car, list and untracked parts; camera focus.
+
+**Acceptance criteria:**
+- [ ] Car colors and untracked emphasis match the list
+- [ ] Hover and select work in both directions
+- [ ] No-WebGL fallback shows the panel and history
+- [ ] Component attention opens the drawer
+
+**Verification:** Manual check with WebGL disabled once; screenshots
+**Dependencies:** 5, 18
+**Files likely touched:** `features/garage/three/*`, store, page
+**Scope:** M · **Model:** `opencode-go/kimi-k3.1-pro`
+
+## [ ] Task 20: Component drawer
+
+Details, history, log service for this component, report/manage problem and interval link.
+
+**Acceptance criteria:**
+- [ ] Saving updates car, list and rail without reload
+- [ ] Report problem turns the part Needs repair
+- [ ] Open-issue details and delete/resolve action exist
+- [ ] Edit interval links to the relevant Settings control
+- [ ] Untracked components show history but no Report problem action
+
+**Verification:** Manual flows 1 and 3 from SPEC; component tests
+**Dependencies:** 14, 19
+**Files likely touched:** `features/garage/drawer/*`
+**Scope:** M · **Model:** `opencode-go/glm-5.3`
+
+## [ ] Task 21: Service interval settings
+
+API and Settings screen: car details, notes, tracked intervals with reset, odometer floor.
+
+**Acceptance criteria:**
+- [ ] Override changes status immediately
+- [ ] Reset restores both defaults
+- [ ] Shows "Check your owner's manual"
+- [ ] Manual odometer cannot go below the highest existing record
+- [ ] Untracked intervals are rejected
+
+**Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`; manual; regenerate client
+**Dependencies:** 16, 10
+**Files likely touched:** `Domain/Vehicles`, endpoints, `web/src/app/settings`, `features/settings/*`
+**Scope:** M · **Model:** `opencode-go/glm-5.3`
+
+### Checkpoint after Task 21
+- [ ] Tests and builds pass
+- [ ] Reviewer path works except costs, paperwork and motion
+- [ ] Try the demo yourself
+- [ ] Owner approves before continuing
+
+## [ ] Task 22: Paperwork (renewals)
+
+Renewal CRUD, status rules, screen, demo renewals, attention entries and links.
+
+**Acceptance criteria:**
+- [ ] Status boundaries tested (expired, today, 30, 31 days)
+- [ ] Renewals appear in Needs attention and link to `/paperwork`
+- [ ] Loading, empty and error states
+- [ ] Inspection service records do not auto-renew paperwork
+- [ ] Seed renewals are idempotent
+
+**Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`; manual; regenerate client
+**Dependencies:** 16, 17
+**Files likely touched:** `Domain/Renewals`, migration, endpoints, `web/src/app/paperwork`, seeding (split API and UI commits)
+**Scope:** L · **Model:** `opencode-go/glm-5.3`
+
+## [ ] Task 23: Cost statistics API
+
+Totals, categories and 12 calendar buckets.
+
+**Acceptance criteria:**
+- [ ] 12 months always returned chronologically, including zeros
+- [ ] `totalLast12Months` equals the bucket sum
+- [ ] Empty history returns zeros
+- [ ] Demo totals are $2,147 all-time and $863 last 12 months
+- [ ] Aggregated in the database
+
+**Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`; regenerate client
+**Dependencies:** 13, 17
+**Files likely touched:** `Application/Stats`, endpoints, tests
+**Scope:** S · **Model:** `opencode-go/glm-5.3`
+
+## [ ] Task 24: Costs screen
+
+Totals and two small SVG charts, labelled service records only.
+
+**Acceptance criteria:**
+- [ ] Numbers match the demo records
+- [ ] Charts have text equivalents
+- [ ] Totals refresh after record mutations
+- [ ] Renewal costs are explicitly excluded
+
+**Verification:** Component test; screenshot
+**Dependencies:** 17, 23
+**Files likely touched:** `web/src/app/costs`, `features/costs/*`
+**Scope:** S · **Model:** `opencode-go/glm-5.3`
+
+## [ ] Task 25: Login and ignition motion
+
+Outline draw, headline reveal and transition into the garage.
+
+**Acceptance criteria:**
+- [ ] Form is usable immediately
+- [ ] Reduced motion is respected
+- [ ] No three.js in login route chunks
+- [ ] Tween cleanup is tested
+
+**Verification:** Manual with and without reduced motion; inspect build route chunks
+**Dependencies:** 8
+**Files likely touched:** `features/auth/*`, `web/src/lib/motion.ts`
+**Scope:** M · **Model:** `opencode-go/kimi-k3.1-pro`
+
+## [ ] Task 26: Garage entrance and diagnostic sweep
+
+Materialize car, color components in sequence, stagger rows.
+
+**Acceptance criteria:**
+- [ ] At most 2 seconds and skippable by any input
+- [ ] Plays once per session
+- [ ] Reduced motion skips motion loops and transitions
+- [ ] Idle rotation and repair pulse stop under reduced motion
+
+**Verification:** Manual; record a clip
+**Dependencies:** 19
+**Files likely touched:** `features/garage/three/*`, panel, `web/src/lib/motion.ts`
+**Scope:** M · **Model:** `opencode-go/kimi-k3.1-pro`
+
+## [ ] Task 27: Interaction and "service saved" motion
+
+Pill, hover, camera, drawer, red-to-green hero moment and count-ups.
+
+**Acceptance criteria:**
+- [ ] Matches the motion table in `DESIGN.md`
+- [ ] Input is never blocked
+- [ ] No leaked tweens after navigation
+- [ ] Reduced motion uses instant states or short fades
+
+**Verification:** Manual; Chrome performance panel; navigation cleanup test
+**Dependencies:** 20, 24, 26
+**Files likely touched:** `features/garage/*`, `web/src/lib/motion.ts`
+**Scope:** M · **Model:** `opencode-go/kimi-k3.1-pro`
+
+### Checkpoint after Task 27
+- [ ] Tests and builds pass
+- [ ] Watch the motion and decide what to trim
+- [ ] Owner approves before continuing
+
+## [ ] Task 28: Responsive and accessibility pass
+
+Check 390, 900 and 1440 px, keyboard and screen-reader basics, axe on every route and critical overlays.
+
+**Acceptance criteria:**
+- [ ] No horizontal scroll
+- [ ] Whole reviewer path works by keyboard
+- [ ] Axe has no serious/critical violations
+- [ ] Lighthouse accessibility ≥95 on login and history
+- [ ] Dialog/drawer focus trap and labels pass
+
+**Verification:** Axe command; Lighthouse command; screenshots; keyboard run
+**Dependencies:** 27
+**Files likely touched:** components and features (fixes only)
+**Scope:** M · **Model:** `opencode-go/kimi-k3.1-pro`
+
+## [ ] Task 29: End-to-end tests
+
+The three Playwright flows plus reload, API restart and sign-out, using isolated state.
+
+**Acceptance criteria:**
+- [ ] Pass twice in a row on fresh stacks
+- [ ] Registration uses unique emails
+- [ ] Demo reset is explicit; mutable demo state is never assumed across runs
+- [ ] Run in CI
+
+**Verification:** `pnpm -C web e2e`; CI run
+**Dependencies:** 28
+**Files likely touched:** `web/e2e/*`, `playwright.config.ts`, CI workflow
+**Scope:** M · **Model:** `opencode-go/glm-5.3`
+
+## [ ] Task 30: Security and code review
+
+Fresh-session review with security and code-review skills.
+
+**Acceptance criteria:**
+- [ ] No open critical or high findings
+- [ ] CSRF, cookies, rate limits, lockout, security headers and ownership tests pass
+- [ ] Dependency audit is clean or every finding is explained and owner-approved
+- [ ] No skipped tests or weakened checks
+
+**Verification:** `opencode-go/kimi-k3.1-pro` review; `dotnet list backend/VehicleMaintenanceTracker.slnx package --vulnerable`; `pnpm -C web audit`
+**Dependencies:** 29
+**Files likely touched:** as findings require
+**Scope:** M · **Model:** `opencode-go/kimi-k3.1-pro`
+
+## [ ] Task 31: README and docs
+
+Overview, screenshots/GIF, one-command run, demo login, architecture diagram, testing, SDD workflow, trade-offs, deployment notes, skill setup and reset instructions.
+
+**Acceptance criteria:**
+- [ ] Steps verified on a clean clone
+- [ ] Claims match what exists
+- [ ] No third-party skill bodies are published
+- [ ] Video script matches `docs/demo-script.md`
+
+**Verification:** Follow the README literally
+**Dependencies:** 30
+**Files likely touched:** `README.md`, `docs/*`
+**Scope:** S · **Model:** `opencode-go/deepseek-v4.1-flash`
+
+## [ ] Task 32: Release check
+
+Clean-machine run, versions re-checked, public repository, secret-history scan and owner sign-off.
+
+**Acceptance criteria:**
+- [ ] All success criteria in `SPEC.md` are ticked
+- [ ] Pinned secret scanner reports no secrets in history
+- [ ] Owner approves the clean-machine result
+- [ ] Owner approves making the repository public
+- [ ] Owner records and approves the 5-minute video
+
+**Verification:** `git clone` fresh; `docker compose up --build`; `gitleaks git --log-opts="--all" .`; owner release checklist
+**Dependencies:** 31
+**Files likely touched:** `SPEC.md` checkboxes, release notes
+**Scope:** S plus owner gate · **Model:** `opencode-go/glm-5.3`
+
+### Checkpoint after Task 32
+- [ ] Tests and builds pass
+- [ ] Owner signs off public repo, video and clean-machine result
+- [ ] Submit
+
+### Checkpoint rules
+
+Stop at Tasks 4, 5, 10, 15, 21, 27 and 32. A checkpoint requires all applicable `CONSTRAINTS.md` checks, a review with a model that did not write the latest changes, and explicit owner approval.

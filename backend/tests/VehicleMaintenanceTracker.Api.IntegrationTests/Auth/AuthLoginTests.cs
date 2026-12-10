@@ -99,6 +99,29 @@ public sealed class AuthLoginTests(AuthDatabaseFixture database)
         Assert.Null(AuthTestClient.ReadIdentityCookie(lockedOut));
     }
 
+    [Fact]
+    public async Task Login_WithPasswordOverTheRegistrationMaximum_ReturnsValidationProblemForPassword()
+    {
+        using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+
+        // Registration caps passwords at 128 characters. Login must apply the
+        // same boundary before any password-hashing work is attempted.
+        using var response = await AuthTestClient.LoginAsync(
+            client,
+            UniqueEmail("long-password"),
+            password: new string('A', 129));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(
+            TestContext.Current.CancellationToken);
+        Assert.NotNull(problem);
+        Assert.True(
+            problem.Errors.ContainsKey("password"),
+            $"Expected a 'password' error, got: {string.Join(", ", problem.Errors.Keys)}");
+    }
+
     private static string UniqueEmail(string prefix) =>
         $"{prefix}-{Guid.NewGuid():N}@example.com";
 }

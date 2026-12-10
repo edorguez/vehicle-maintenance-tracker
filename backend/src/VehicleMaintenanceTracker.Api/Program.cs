@@ -95,6 +95,7 @@ builder.Services.AddSingleton<AuthAttemptLimiter>();
 // SPEC.md: the demo account is seeded only where Demo__Enabled=true.
 builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection(DemoOptions.SectionName));
 builder.Services.AddScoped<DemoUserSeeder>();
+builder.Services.AddScoped<DemoHistorySeeder>();
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -163,6 +164,7 @@ if (app.Configuration.GetValue("Database:MigrateOnStartup", defaultValue: true))
     if (services.GetRequiredService<IOptions<DemoOptions>>().Value.Enabled)
     {
         await services.GetRequiredService<DemoUserSeeder>().EnsureSeededUserAsync();
+        await services.GetRequiredService<DemoHistorySeeder>().EnsureSeededHistoryAsync();
     }
 }
 

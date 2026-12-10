@@ -172,10 +172,10 @@ Onboarding form, header navigation, odometer update and a sign-out control that 
 **Scope:** M · **Model:** `opencode-go/glm-5.3`
 
 ### Checkpoint after Task 10
-- [ ] Tests and builds pass
-- [ ] Register → onboarding → garage and demo login work in Docker
-- [ ] Session survives reload and API restart; sign-out works
-- [ ] Owner approves before continuing
+- [x] Tests and builds pass
+- [x] Register → onboarding → garage and demo login work in Docker
+- [x] Session survives reload and API restart; sign-out works
+- [x] Owner approves before continuing
 
 ## [ ] Task 11: Catalog and health rules (test-first)
 

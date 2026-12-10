@@ -13,6 +13,7 @@ using VehicleMaintenanceTracker.Api.Middleware;
 using VehicleMaintenanceTracker.Api.RateLimiting;
 using VehicleMaintenanceTracker.Infrastructure.Identity;
 using VehicleMaintenanceTracker.Infrastructure.Persistence;
+using VehicleMaintenanceTracker.Infrastructure.Seeding;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -65,6 +66,10 @@ builder.Services.ConfigureApplicationCookie(options =>
 builder.Services.Configure<AuthRateLimitingOptions>(
     builder.Configuration.GetSection(AuthRateLimitingOptions.SectionName));
 
+// SPEC.md: the demo account is seeded only where Demo__Enabled=true.
+builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection(DemoOptions.SectionName));
+builder.Services.AddScoped<DemoUserSeeder>();
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -116,14 +121,21 @@ if (!string.IsNullOrWhiteSpace(keysPath))
 
 var app = builder.Build();
 
-// SPEC.md: the API applies migrations on startup. Tests that do not need a
-// database set Database:MigrateOnStartup=false.
+// SPEC.md: the API applies migrations and seeds the demo account on startup.
+// Tests that do not need a database set Database:MigrateOnStartup=false.
 if (app.Configuration.GetValue("Database:MigrateOnStartup", defaultValue: true))
 {
     await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider
+    var services = scope.ServiceProvider;
+
+    await services
         .GetRequiredService<VehicleMaintenanceTrackerDbContext>()
         .Database.MigrateAsync();
+
+    if (services.GetRequiredService<IOptions<DemoOptions>>().Value.Enabled)
+    {
+        await services.GetRequiredService<DemoUserSeeder>().EnsureSeededUserAsync();
+    }
 }
 
 app.UseExceptionHandler();

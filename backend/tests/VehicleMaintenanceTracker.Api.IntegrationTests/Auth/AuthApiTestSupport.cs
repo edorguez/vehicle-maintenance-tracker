@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Testcontainers.PostgreSql;
 using VehicleMaintenanceTracker.Api.RateLimiting;
 using VehicleMaintenanceTracker.Infrastructure.Persistence;
+using VehicleMaintenanceTracker.Infrastructure.Seeding;
 
 namespace VehicleMaintenanceTracker.Api.IntegrationTests.Auth;
 
@@ -56,15 +57,18 @@ internal sealed class TestApiFactory : WebApplicationFactory<Program>
     private readonly string connectionString;
     private readonly string keysPath;
     private readonly int authPermitLimit;
+    private readonly Action<DemoOptions>? configureDemo;
 
     public TestApiFactory(
         string connectionString,
         string keysPath,
-        int authPermitLimit = GenerousAuthPermitLimit)
+        int authPermitLimit = GenerousAuthPermitLimit,
+        Action<DemoOptions>? demo = null)
     {
         this.connectionString = connectionString;
         this.keysPath = keysPath;
         this.authPermitLimit = authPermitLimit;
+        configureDemo = demo;
         Directory.CreateDirectory(keysPath);
     }
 
@@ -80,6 +84,11 @@ internal sealed class TestApiFactory : WebApplicationFactory<Program>
                 options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
 
             services.Configure<AuthRateLimitingOptions>(options => options.PermitLimit = authPermitLimit);
+
+            if (configureDemo is not null)
+            {
+                services.Configure(configureDemo);
+            }
 
             // Both hosts share this directory, which is what makes a session survive a restart.
             services.Configure<KeyManagementOptions>(options =>
@@ -136,6 +145,15 @@ internal static class AuthTestClient
         return await client.PostAsJsonAsync(
             "/api/v1/auth/login",
             new LoginBody(email, password),
+            TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Calls the demo sign-in endpoint with an empty body.</summary>
+    public static async Task<HttpResponseMessage> DemoSignInAsync(HttpClient client)
+    {
+        return await client.PostAsync(
+            "/api/v1/auth/demo",
+            content: null,
             TestContext.Current.CancellationToken);
     }
 

@@ -108,15 +108,15 @@ Identity with cookie auth, UUIDv7 user ids, CSRF header, lockout, rate limit, Pr
 **Files likely touched:** `Infrastructure/Identity`, migrations, `Api/Endpoints/AuthEndpoints.cs`, tests
 **Scope:** M · **Model:** `opencode-go/glm-5.3`
 
-## [ ] Task 7: Demo account sign-in API
+## [x] Task 7: Demo account sign-in API
 
 Seed the demo user and add `/auth/demo`. The vehicle and history arrive in Tasks 9 and 17.
 
 **Acceptance criteria:**
-- [ ] One call signs in
-- [ ] 404 when `Demo__Enabled=false`
-- [ ] Seeding twice creates nothing
-- [ ] Demo password is checked against the documented policy
+- [x] One call signs in
+- [x] 404 when `Demo__Enabled=false`
+- [x] Seeding twice creates nothing
+- [x] Demo password is checked against the documented policy
 
 **Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`
 **Dependencies:** 6

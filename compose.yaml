@@ -28,6 +28,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB:-vehicle_maintenance_tracker};Username=${POSTGRES_USER:-vmt};Password=${POSTGRES_PASSWORD:-vmt_dev_password}
       DataProtection__KeysPath: /keys
+      Demo__Enabled: "true"
     volumes:
       # Sessions must survive an API restart.
       - api-keys:/keys

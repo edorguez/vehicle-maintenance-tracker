@@ -2,10 +2,12 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using VehicleMaintenanceTracker.Api.Contracts;
 using VehicleMaintenanceTracker.Api.RateLimiting;
 using VehicleMaintenanceTracker.Infrastructure.Identity;
 using VehicleMaintenanceTracker.Infrastructure.Persistence;
+using VehicleMaintenanceTracker.Infrastructure.Seeding;
 
 namespace VehicleMaintenanceTracker.Api.Endpoints;
 
@@ -33,6 +35,12 @@ public static class AuthEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
+        group.MapPost("/demo", DemoSignInAsync)
+            .WithName("DemoSignIn")
+            .WithSummary("Sign in as the seeded demo account")
+            .Produces<AuthUserResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         group.MapPost("/logout", LogoutAsync)
             .WithName("Logout")
             .WithSummary("Clear the auth cookie")
@@ -56,6 +64,7 @@ public static class AuthEndpoints
             HttpContext context,
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
+            IOptions<DemoOptions> demoOptions,
             CancellationToken cancellationToken)
     {
         var email = request.Email.Trim();
@@ -89,7 +98,7 @@ public static class AuthEndpoints
         // docs/api.md: registration signs the account in.
         await signInManager.SignInAsync(user, isPersistent: false);
 
-        return TypedResults.Created(MePath, ToResponse(user));
+        return TypedResults.Created(MePath, ToResponse(user, demoOptions.Value));
     }
 
     private static async Task<Results<Ok<AuthUserResponse>, ProblemHttpResult>> LoginAsync(
@@ -97,6 +106,7 @@ public static class AuthEndpoints
         HttpContext context,
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
+        IOptions<DemoOptions> demoOptions,
         CancellationToken cancellationToken)
     {
         var user = await userManager.FindByEmailAsync(request.Email.Trim());
@@ -111,7 +121,7 @@ public static class AuthEndpoints
 
             if (result.Succeeded)
             {
-                return TypedResults.Ok(ToResponse(user));
+                return TypedResults.Ok(ToResponse(user, demoOptions.Value));
             }
         }
 
@@ -123,6 +133,33 @@ public static class AuthEndpoints
             instance: context.Request.Path);
     }
 
+    private static async Task<Results<Ok<AuthUserResponse>, ProblemHttpResult>> DemoSignInAsync(
+        HttpContext context,
+        IOptions<DemoOptions> demoOptions,
+        DemoUserSeeder seeder,
+        SignInManager<ApplicationUser> signInManager)
+    {
+        var demo = demoOptions.Value;
+
+        if (!demo.Enabled)
+        {
+            return TypedResults.Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                title: "The demo account is not available.",
+                detail: "This server runs with the demo account disabled.",
+                instance: context.Request.Path);
+        }
+
+        var user = await seeder.EnsureSeededUserAsync();
+
+        // docs/api.md: one call signs in. The demo account is public by design,
+        // so it signs in directly rather than spending lockout attempts on a
+        // password every visitor already knows.
+        await signInManager.SignInAsync(user, isPersistent: false);
+
+        return TypedResults.Ok(ToResponse(user, demo));
+    }
+
     private static async Task<NoContent> LogoutAsync(SignInManager<ApplicationUser> signInManager)
     {
         await signInManager.SignOutAsync();
@@ -132,24 +169,26 @@ public static class AuthEndpoints
 
     private static async Task<Results<Ok<AuthUserResponse>, UnauthorizedHttpResult>> GetMeAsync(
         ClaimsPrincipal principal,
-        UserManager<ApplicationUser> userManager)
+        UserManager<ApplicationUser> userManager,
+        IOptions<DemoOptions> demoOptions)
     {
         var user = await userManager.GetUserAsync(principal);
 
         return user is null
             ? TypedResults.Unauthorized()
-            : TypedResults.Ok(ToResponse(user));
+            : TypedResults.Ok(ToResponse(user, demoOptions.Value));
     }
 
-    private static AuthUserResponse ToResponse(ApplicationUser user) =>
+    private static AuthUserResponse ToResponse(ApplicationUser user, DemoOptions demo) =>
         new(
             user.Id,
             user.Email ?? string.Empty,
             user.DisplayName,
             // The vehicle aggregate arrives in Task 9.
             HasVehicle: false,
-            // Task 7 marks the seeded demo account.
-            IsDemo: false);
+            // The single documented demo account is recognised by its configured
+            // email; docs/domain.md keeps the identity tables to display_name.
+            IsDemo: string.Equals(user.Email, demo.Email, StringComparison.OrdinalIgnoreCase));
 
     private static bool HasDuplicateAccount(IdentityResult result) =>
         result.Errors.Any(error => error.Code is

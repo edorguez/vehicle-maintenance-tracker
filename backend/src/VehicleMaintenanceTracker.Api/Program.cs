@@ -13,6 +13,7 @@ using VehicleMaintenanceTracker.Api.Middleware;
 using VehicleMaintenanceTracker.Api.RateLimiting;
 using VehicleMaintenanceTracker.Application.Health;
 using VehicleMaintenanceTracker.Application.Records;
+using VehicleMaintenanceTracker.Application.Renewals;
 using VehicleMaintenanceTracker.Application.Vehicles;
 using VehicleMaintenanceTracker.Infrastructure.Identity;
 using VehicleMaintenanceTracker.Infrastructure.Persistence;
@@ -52,6 +53,11 @@ builder.Services.AddScoped<ReportComponentIssue>();
 builder.Services.AddScoped<DeleteComponentIssue>();
 builder.Services.AddScoped<SetComponentInterval>();
 builder.Services.AddScoped<ResetComponentInterval>();
+builder.Services.AddScoped<IRenewalRepository, RenewalRepository>();
+builder.Services.AddScoped<GetRenewals>();
+builder.Services.AddScoped<CreateRenewal>();
+builder.Services.AddScoped<UpdateRenewal>();
+builder.Services.AddScoped<DeleteRenewal>();
 
 builder.Services.AddAuthorization();
 
@@ -200,6 +206,7 @@ app.MapCatalogEndpoints();
 app.MapVehicleEndpoints();
 app.MapServiceRecordEndpoints();
 app.MapHealthEndpoints();
+app.MapRenewalEndpoints();
 
 app.Run();
 

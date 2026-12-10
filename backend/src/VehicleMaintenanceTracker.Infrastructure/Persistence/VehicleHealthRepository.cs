@@ -48,7 +48,13 @@ public sealed class VehicleHealthRepository(VehicleMaintenanceTrackerDbContext c
             .Where(interval => interval.VehicleId == vehicle.Id)
             .ToListAsync(cancellationToken);
 
-        return new HealthSource(vehicle, services, issues, intervalOverrides);
+        // Renewals feed the Needs attention list, not the component statuses.
+        var renewals = await context.Renewals
+            .AsNoTracking()
+            .Where(renewal => renewal.VehicleId == vehicle.Id)
+            .ToListAsync(cancellationToken);
+
+        return new HealthSource(vehicle, services, issues, intervalOverrides, renewals);
     }
 
     public Task<ComponentIssue?> FindIssueForOwnerAsync(

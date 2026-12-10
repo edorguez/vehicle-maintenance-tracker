@@ -48,6 +48,14 @@ export type ComponentHealthResponse = {
     openIssue: null | IssueResponse;
 };
 
+export type CreateRenewalRequest = {
+    type: null | string;
+    provider?: null | string;
+    expiresOn: null | string;
+    cost?: null | number | string;
+    notes?: null | string;
+};
+
 export type CreateServiceRecordRequest = {
     performedOn: null | string;
     mileage: null | number | string;
@@ -121,6 +129,22 @@ export type RegisterRequest = {
     displayName: string;
     email: string;
     password: string;
+};
+
+export type RenewalListResponse = {
+    items: Array<RenewalResponse>;
+};
+
+export type RenewalResponse = {
+    id: string;
+    type: string;
+    provider: null | string;
+    expiresOn: string;
+    cost: null | number | string;
+    notes: null | string;
+    status: string;
+    createdAt: string;
+    updatedAt: string;
 };
 
 export type ReportIssueRequest = {
@@ -838,3 +862,131 @@ export type SetComponentIntervalResponses = {
 };
 
 export type SetComponentIntervalResponse = SetComponentIntervalResponses[keyof SetComponentIntervalResponses];
+
+export type ListRenewalsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/renewals';
+};
+
+export type ListRenewalsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type ListRenewalsError = ListRenewalsErrors[keyof ListRenewalsErrors];
+
+export type ListRenewalsResponses = {
+    /**
+     * OK
+     */
+    200: RenewalListResponse;
+};
+
+export type ListRenewalsResponse = ListRenewalsResponses[keyof ListRenewalsResponses];
+
+export type CreateRenewalData = {
+    body: CreateRenewalRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/renewals';
+};
+
+export type CreateRenewalErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type CreateRenewalError = CreateRenewalErrors[keyof CreateRenewalErrors];
+
+export type CreateRenewalResponses = {
+    /**
+     * Created
+     */
+    201: RenewalResponse;
+};
+
+export type CreateRenewalResponse = CreateRenewalResponses[keyof CreateRenewalResponses];
+
+export type DeleteRenewalData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/renewals/{id}';
+};
+
+export type DeleteRenewalErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type DeleteRenewalError = DeleteRenewalErrors[keyof DeleteRenewalErrors];
+
+export type DeleteRenewalResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteRenewalResponse = DeleteRenewalResponses[keyof DeleteRenewalResponses];
+
+export type UpdateRenewalData = {
+    body: CreateRenewalRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/renewals/{id}';
+};
+
+export type UpdateRenewalErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type UpdateRenewalError = UpdateRenewalErrors[keyof UpdateRenewalErrors];
+
+export type UpdateRenewalResponses = {
+    /**
+     * OK
+     */
+    200: RenewalResponse;
+};
+
+export type UpdateRenewalResponse = UpdateRenewalResponses[keyof UpdateRenewalResponses];

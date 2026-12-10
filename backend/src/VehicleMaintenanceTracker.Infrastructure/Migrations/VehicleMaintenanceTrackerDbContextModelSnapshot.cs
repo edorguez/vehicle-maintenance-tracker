@@ -16,7 +16,7 @@ partial class VehicleMaintenanceTrackerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210021943_AddServiceRecords";
+    public override string LastMigrationId => "20261210025450_AddComponentIssues";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -106,6 +106,45 @@ partial class VehicleMaintenanceTrackerDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_asp_net_user_tokens");
 
                 b.ToTable("AspNetUserTokens");
+            });
+
+        modelBuilder.Entity("VehicleMaintenanceTracker.Domain.Issues.ComponentIssue", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("ComponentKey")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("component_key");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Note")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("note");
+
+                b.Property<DateOnly>("ReportedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("reported_on");
+
+                b.Property<Guid>("VehicleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("vehicle_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_component_issues");
+
+                b.HasIndex("VehicleId", "ComponentKey")
+                    .HasDatabaseName("ix_component_issues_vehicle_id_component_key");
+
+                b.ToTable("component_issues");
             });
 
         modelBuilder.Entity("VehicleMaintenanceTracker.Domain.Records.ServiceRecord", b =>
@@ -374,6 +413,16 @@ partial class VehicleMaintenanceTrackerDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_asp_net_user_tokens_asp_net_users_user_id");
+            });
+
+        modelBuilder.Entity("VehicleMaintenanceTracker.Domain.Issues.ComponentIssue", b =>
+            {
+                b.HasOne("VehicleMaintenanceTracker.Domain.Vehicles.Vehicle", null)
+                    .WithMany()
+                    .HasForeignKey("VehicleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_component_issues_vehicles_vehicle_id");
             });
 
         modelBuilder.Entity("VehicleMaintenanceTracker.Domain.Records.ServiceRecord", b =>

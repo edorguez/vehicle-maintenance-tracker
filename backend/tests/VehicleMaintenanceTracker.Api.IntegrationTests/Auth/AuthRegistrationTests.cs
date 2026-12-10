@@ -108,6 +108,39 @@ public sealed class AuthRegistrationTests(AuthDatabaseFixture database)
             $"Expected an 'email' error, got: {string.Join(", ", problem.Errors.Keys)}");
     }
 
+    [Fact]
+    public async Task Register_ConcurrentDuplicates_ReturnConflictInsteadOfServerError()
+    {
+        using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);
+        await factory.MigrateDatabaseAsync();
+        var email = UniqueEmail("concurrent");
+
+        var requests = Enumerable
+            .Range(0, 8)
+            .Select(index => RegisterInParallelAsync(factory, email, index));
+
+        var statuses = await Task.WhenAll(requests);
+
+        Assert.Equal(1, statuses.Count(status => status == HttpStatusCode.Created));
+        Assert.All(
+            statuses,
+            status => Assert.True(
+                status is HttpStatusCode.Created or HttpStatusCode.Conflict,
+                $"Expected 201 or 409 but got {(int)status}."));
+    }
+
+    private static async Task<HttpStatusCode> RegisterInParallelAsync(
+        TestApiFactory factory,
+        string email,
+        int index)
+    {
+        using var client = AuthTestClient.Create(factory);
+        using var response = await AuthTestClient.RegisterAsync(
+            client, email, displayName: $"Racer {index}");
+
+        return response.StatusCode;
+    }
+
     private static string UniqueEmail(string prefix) =>
         $"{prefix}-{Guid.NewGuid():N}@example.com";
 }

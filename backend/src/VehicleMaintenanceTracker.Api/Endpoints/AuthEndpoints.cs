@@ -1,9 +1,11 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using VehicleMaintenanceTracker.Api.Contracts;
 using VehicleMaintenanceTracker.Api.RateLimiting;
 using VehicleMaintenanceTracker.Infrastructure.Identity;
+using VehicleMaintenanceTracker.Infrastructure.Persistence;
 
 namespace VehicleMaintenanceTracker.Api.Endpoints;
 
@@ -65,16 +67,22 @@ public static class AuthEndpoints
             UserName = email,
         };
 
-        var result = await userManager.CreateAsync(user, request.Password);
+        IdentityResult result;
+        try
+        {
+            result = await userManager.CreateAsync(user, request.Password);
+        }
+        catch (DbUpdateException exception) when (PostgresErrors.IsUniqueViolation(exception))
+        {
+            // Two concurrent registrations can both pass Identity's uniqueness
+            // check; the unique UserNameIndex then rejects the second insert.
+            return DuplicateAccount(context);
+        }
 
         if (!result.Succeeded)
         {
             return HasDuplicateAccount(result)
-                ? TypedResults.Problem(
-                    statusCode: StatusCodes.Status409Conflict,
-                    title: "An account with this email already exists.",
-                    detail: "Sign in instead, or register with a different email address.",
-                    instance: context.Request.Path)
+                ? DuplicateAccount(context)
                 : TypedResults.ValidationProblem(ToValidationErrors(result));
         }
 
@@ -147,6 +155,13 @@ public static class AuthEndpoints
         result.Errors.Any(error => error.Code is
             nameof(IdentityErrorDescriber.DuplicateEmail) or
             nameof(IdentityErrorDescriber.DuplicateUserName));
+
+    private static ProblemHttpResult DuplicateAccount(HttpContext context) =>
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status409Conflict,
+            title: "An account with this email already exists.",
+            detail: "Sign in instead, or register with a different email address.",
+            instance: context.Request.Path);
 
     /// <summary>Maps Identity's error codes onto camelCase field names for ProblemDetails.</summary>
     private static Dictionary<string, string[]> ToValidationErrors(IdentityResult result) =>

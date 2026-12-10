@@ -297,16 +297,16 @@ Seed the demo car, records and issue relative to today. Renewals arrive in Task 
 **Files likely touched:** `Infrastructure/Seeding/*`, tests
 **Scope:** S · **Model:** `opencode-go/glm-5.3`
 
-## [ ] Task 18: Component panel and Parts/Fluids pill
+## [x] Task 18: Component panel and Parts/Fluids pill
 
 Rows with bars for parts, tank gauges for fluids, untracked rows, needs-attention rail and states.
 
 **Acceptance criteria:**
-- [ ] Status shows symbol, text and color
-- [ ] Untracked parts show Untracked and remain selectable
-- [ ] Pill is keyboard operable
-- [ ] New-user state keeps all 13 tracked rows plus untracked rows and a first-service prompt
-- [ ] Loading, empty and error states are present
+- [x] Status shows symbol, text and color
+- [x] Untracked parts show Untracked and remain selectable
+- [x] Pill is keyboard operable
+- [x] New-user state keeps all 13 tracked rows plus untracked rows and a first-service prompt
+- [x] Loading, empty and error states are present
 
 **Verification:** Component tests; Chrome DevTools screenshots
 **Dependencies:** 16, 17

@@ -24,4 +24,12 @@ describe("garage store", () => {
 
     expect(useGarageStore.getState().hoveredKey).toBeNull();
   });
+
+  it("starts on parts and switches the panel mode to fluids", () => {
+    expect(useGarageStore.getState().mode).toBe("parts");
+
+    useGarageStore.getState().setMode("fluids");
+
+    expect(useGarageStore.getState().mode).toBe("fluids");
+  });
 });

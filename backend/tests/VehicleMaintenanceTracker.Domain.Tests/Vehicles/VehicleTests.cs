@@ -204,6 +204,34 @@ public sealed class VehicleTests
         Assert.Equal(Now, vehicle.UpdatedAt);
     }
 
+    [Fact]
+    public void RaiseOdometer_WithHigherMileage_RaisesItAndBumpsUpdatedAt()
+    {
+        var vehicle = CreateValid(currentMileage: 52_300);
+        var raisedAt = Now.AddDays(1);
+
+        var raised = vehicle.RaiseOdometer(52_500, raisedAt);
+
+        Assert.True(raised);
+        Assert.Equal(52_500, vehicle.CurrentMileage);
+        Assert.Equal(Now, vehicle.CreatedAt);
+        Assert.Equal(raisedAt, vehicle.UpdatedAt);
+    }
+
+    [Theory]
+    [InlineData(52_299)]
+    [InlineData(52_300)]
+    public void RaiseOdometer_WithLowerOrEqualMileage_DoesNotLowerIt(int mileage)
+    {
+        var vehicle = CreateValid(currentMileage: 52_300);
+
+        var raised = vehicle.RaiseOdometer(mileage, Now.AddDays(1));
+
+        Assert.False(raised);
+        Assert.Equal(52_300, vehicle.CurrentMileage);
+        Assert.Equal(Now, vehicle.UpdatedAt);
+    }
+
     private static Vehicle CreateValid(
         string? make = "Toyota",
         string? model = "Corolla",

@@ -120,6 +120,22 @@ public sealed class Vehicle
         UpdatedAt = now;
     }
 
+    /// <summary>
+    /// docs/domain.md: saving or updating a record with mileage above the
+    /// current mileage raises it; it never lowers it.
+    /// </summary>
+    public bool RaiseOdometer(int mileage, DateTimeOffset now)
+    {
+        if (mileage <= CurrentMileage)
+        {
+            return false;
+        }
+
+        CurrentMileage = mileage;
+        UpdatedAt = now;
+        return true;
+    }
+
     private static (Normalised? Values, Dictionary<string, string[]> Errors) Normalise(
         VehicleDetails details,
         DateOnly today)

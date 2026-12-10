@@ -447,15 +447,15 @@ Materialize car, color components in sequence, stagger rows.
 **Files likely touched:** `features/garage/three/*`, panel, `web/src/lib/motion.ts`
 **Scope:** M · **Model:** `opencode-go/kimi-k3.1-pro`
 
-## [ ] Task 27: Interaction and "service saved" motion
+## [x] Task 27: Interaction and "service saved" motion
 
 Pill, hover, camera, drawer, red-to-green hero moment and count-ups.
 
 **Acceptance criteria:**
-- [ ] Matches the motion table in `DESIGN.md`
-- [ ] Input is never blocked
-- [ ] No leaked tweens after navigation
-- [ ] Reduced motion uses instant states or short fades
+- [x] Matches the motion table in `DESIGN.md`
+- [x] Input is never blocked
+- [x] No leaked tweens after navigation
+- [x] Reduced motion uses instant states or short fades
 
 **Verification:** Manual; Chrome performance panel; navigation cleanup test
 **Dependencies:** 20, 24, 26

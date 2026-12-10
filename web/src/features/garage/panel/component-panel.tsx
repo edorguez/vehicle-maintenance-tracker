@@ -1,10 +1,14 @@
 "use client";
 
+import { useGSAP } from "@gsap/react";
+import { gsap } from "gsap";
+import { useRef } from "react";
 import type {
   ComponentHealthResponse,
   HealthResponse,
 } from "@/lib/api-client";
 import { formatMileage, formatRecordDate } from "@/lib/format";
+import { motionPresets } from "@/lib/motion";
 import { isComponentKey } from "../catalog";
 import { displayForStatus } from "../status";
 import { useGarageStore } from "../store";
@@ -23,6 +27,43 @@ type ComponentPanelProps = {
  */
 export function ComponentPanel({ health, pending, problem, onRetry }: ComponentPanelProps) {
   const mode = useGarageStore((state) => state.mode);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const firstMode = useRef(true);
+
+  // DESIGN.md "Parts ↔ Fluids": the panel crossfades while the pill indicator
+  // slides. The first render is the entrance's job, not a crossfade, so it is
+  // skipped; reduced motion swaps the content with no fade.
+  useGSAP(
+    () => {
+      const node = contentRef.current;
+
+      if (node === null) {
+        return;
+      }
+
+      if (firstMode.current) {
+        firstMode.current = false;
+        return;
+      }
+
+      const mm = gsap.matchMedia();
+
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.fromTo(
+          node,
+          { opacity: 0, y: 4 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: motionPresets.interaction.pill,
+            ease: motionPresets.ease,
+            overwrite: true,
+          },
+        );
+      });
+    },
+    { dependencies: [mode], scope: contentRef },
+  );
 
   return (
     <section
@@ -38,27 +79,29 @@ export function ComponentPanel({ health, pending, problem, onRetry }: ComponentP
           : "Fluids by service life left, not by fluid level."}
       </p>
 
-      {pending ? (
-        <p role="status" className="mt-4 text-meta text-ink-muted">
-          Loading component statuses…
-        </p>
-      ) : problem !== null ? (
-        <div
-          role="alert"
-          className="mt-4 rounded-panel border border-alert/60 bg-alert/10 p-4"
-        >
-          <p className="text-body text-alert">{problem}</p>
-          <button
-            type="button"
-            onClick={onRetry}
-            className="mt-3 rounded-control border border-line px-3 py-1.5 text-meta text-ink"
+      <div ref={contentRef}>
+        {pending ? (
+          <p role="status" className="mt-4 text-meta text-ink-muted">
+            Loading component statuses…
+          </p>
+        ) : problem !== null ? (
+          <div
+            role="alert"
+            className="mt-4 rounded-panel border border-alert/60 bg-alert/10 p-4"
           >
-            Try again
-          </button>
-        </div>
-      ) : (
-        <PanelBody health={health} mode={mode} onRetry={onRetry} />
-      )}
+            <p className="text-body text-alert">{problem}</p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-3 rounded-control border border-line px-3 py-1.5 text-meta text-ink"
+            >
+              Try again
+            </button>
+          </div>
+        ) : (
+          <PanelBody health={health} mode={mode} onRetry={onRetry} />
+        )}
+      </div>
     </section>
   );
 }
@@ -206,6 +249,8 @@ function ComponentRow({ component }: { component: ComponentHealthResponse }) {
           >
             <span
               data-entrance-bar="x"
+              data-component-bar={component.key}
+              data-component-axis="width"
               className={`block h-full ${display.barClass}`}
               style={{ width: `${life}%` }}
             />
@@ -249,6 +294,8 @@ function FluidGauge({ component }: { component: ComponentHealthResponse }) {
         {life === null ? null : (
           <span
             data-entrance-bar="y"
+            data-component-bar={component.key}
+            data-component-axis="height"
             className={`w-full ${display.barClass}`}
             style={{ height: `${life}%` }}
           />

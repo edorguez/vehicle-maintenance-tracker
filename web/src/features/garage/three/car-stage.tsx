@@ -3,6 +3,7 @@
 import { Canvas } from "@react-three/fiber";
 import { Component, useState, type ReactNode } from "react";
 import type { ComponentHealthResponse } from "@/lib/api-client";
+import type { SavedChange } from "../service-saved";
 import { CarScene } from "./car-scene";
 import { isWebGLAvailable } from "./webgl";
 
@@ -36,9 +37,11 @@ type CarStageProps = {
   components: readonly ComponentHealthResponse[] | null;
   /** DESIGN.md "Garage first load"; the page owns the once-per-session decision. */
   entrance: boolean;
+  /** DESIGN.md "Service saved": the parts that just changed, for the colour tween. */
+  savedChanges: readonly SavedChange[];
 };
 
-export default function CarStage({ components, entrance }: CarStageProps) {
+export default function CarStage({ components, entrance, savedChanges }: CarStageProps) {
   const [webglAvailable] = useState(isWebGLAvailable);
 
   if (!webglAvailable) {
@@ -53,7 +56,7 @@ export default function CarStage({ components, entrance }: CarStageProps) {
         dpr={[1, 2]}
         camera={{ position: [5.6, 3.2, 5.6], fov: 35, near: 0.1, far: 60 }}
       >
-        <CarScene components={components} entrance={entrance} />
+        <CarScene components={components} entrance={entrance} savedChanges={savedChanges} />
       </Canvas>
     </StageErrorBoundary>
   );

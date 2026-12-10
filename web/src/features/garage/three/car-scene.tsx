@@ -18,6 +18,7 @@ import {
   type ComponentGroup,
 } from "../catalog";
 import { useGarageStore } from "../store";
+import type { SavedChange } from "../service-saved";
 import type { StatusTone } from "../status";
 import { emphasisFor, type PartEmphasis } from "./emphasis";
 import { entranceOrder, materializeDelay, sweepSchedule } from "./entrance";
@@ -303,9 +304,11 @@ type CarSceneProps = {
   components: readonly ComponentHealthResponse[] | null;
   /** DESIGN.md "Garage first load" runs once per session, so the page decides. */
   entrance: boolean;
+  /** DESIGN.md "Service saved": parts whose colour eases from old tone to new. */
+  savedChanges: readonly SavedChange[];
 };
 
-export function CarScene({ components, entrance }: CarSceneProps) {
+export function CarScene({ components, entrance, savedChanges }: CarSceneProps) {
   const materials = useMaterials();
   const hoveredKey = useGarageStore((state) => state.hoveredKey);
   const selectedKey = useGarageStore((state) => state.selectedKey);
@@ -317,6 +320,7 @@ export function CarScene({ components, entrance }: CarSceneProps) {
   const reducedMotion = usePrefersReducedMotion();
   const [focus, setFocus] = useState<FocusRequest | null>(null);
   const interaction = useRef(0);
+  const playedModeFade = useRef(false);
   const autoRotate = autoRotateFor(interacted, reducedMotion);
   const highlightedKey = hoveredKey ?? selectedKey;
   const statuses = useMemo(() => statusesByKey(components), [components]);
@@ -361,6 +365,15 @@ export function CarScene({ components, entrance }: CarSceneProps) {
     },
     [pulseMaterials],
   );
+
+  /**
+   * DESIGN.md "Service saved": while a part eases red to green it uses its own
+   * material, so only that part changes colour. The map empties when the tween
+   * finishes and the part falls back to the pool material for its new tone.
+   */
+  const [heroMaterials, setHeroMaterials] = useState<
+    ReadonlyMap<ComponentKey, THREE.MeshStandardMaterial>
+  >(() => new Map());
 
   // The car assembles itself: the meshes of each part grow in place while the
   // sweep hands out the status colours. GSAP owns the numbers, so the scene
@@ -457,6 +470,168 @@ export function CarScene({ components, entrance }: CarSceneProps) {
     { dependencies: [pulseMaterials], revertOnUpdate: true },
   );
 
+  // DESIGN.md Hover: the part's emissive and outline ease in (0.15 s). Only one
+  // part is highlighted at a time, so the pool's active material for that tone
+  // belongs to it alone and can be eased without touching any other part.
+  useGSAP(
+    () => {
+      if (highlightedKey === null || highlightedKey === "body") {
+        return;
+      }
+
+      const material = materials.parts[toneFor(statuses[highlightedKey])].active;
+      const mm = gsap.matchMedia();
+
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.fromTo(
+          material,
+          {
+            emissiveIntensity: partLook.normal.emissiveIntensity,
+            opacity: partLook.normal.opacity,
+          },
+          {
+            emissiveIntensity: partLook.active.emissiveIntensity,
+            opacity: partLook.active.opacity,
+            duration: motionPresets.interaction.hover,
+            ease: "power1.out",
+            overwrite: true,
+          },
+        );
+      });
+
+      // Reduced motion: the part is highlighted at once, with no ease.
+      mm.add("(prefers-reduced-motion: reduce)", () => {
+        material.emissiveIntensity = partLook.active.emissiveIntensity;
+        material.opacity = partLook.active.opacity;
+      });
+    },
+    { dependencies: [highlightedKey], revertOnUpdate: true },
+  );
+
+  // DESIGN.md "Parts ↔ Fluids": non-relevant meshes fade out and the in-mode
+  // meshes fade in over the pill's 0.4 s. The pool's normal/dim materials are
+  // shared by every part in that emphasis, so two crossfades cover the car.
+  useGSAP(
+    () => {
+      if (!playedModeFade.current) {
+        playedModeFade.current = true;
+        return;
+      }
+
+      const mm = gsap.matchMedia();
+
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        for (const tone of TONES) {
+          // Everything in the current mode rises to "normal"; everything else
+          // falls to "dim", whichever mode the user switched to.
+          gsap.fromTo(
+            materials.parts[tone].normal,
+            { emissiveIntensity: partLook.dim.emissiveIntensity, opacity: partLook.dim.opacity },
+            {
+              emissiveIntensity: partLook.normal.emissiveIntensity,
+              opacity: partLook.normal.opacity,
+              duration: motionPresets.interaction.pill,
+              ease: motionPresets.ease,
+              overwrite: true,
+            },
+          );
+          gsap.fromTo(
+            materials.parts[tone].dim,
+            { emissiveIntensity: partLook.normal.emissiveIntensity, opacity: partLook.normal.opacity },
+            {
+              emissiveIntensity: partLook.dim.emissiveIntensity,
+              opacity: partLook.dim.opacity,
+              duration: motionPresets.interaction.pill,
+              ease: motionPresets.ease,
+              overwrite: true,
+            },
+          );
+        }
+      });
+    },
+    { dependencies: [mode], revertOnUpdate: true },
+  );
+
+  // DESIGN.md "Service saved": a healed part tweens its own colour from the old
+  // red tone to the new one while the scan line replays over the stage.
+  useGSAP(
+    () => {
+      const healed = savedChanges.filter((change) => change.healed);
+
+      if (healed.length === 0) {
+        return;
+      }
+
+      const mm = gsap.matchMedia();
+
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        const made = new Map<ComponentKey, THREE.MeshStandardMaterial>();
+        let disposed = false;
+
+        const dispose = () => {
+          if (disposed) {
+            return;
+          }
+
+          disposed = true;
+
+          for (const material of made.values()) {
+            material.dispose();
+          }
+        };
+
+        for (const change of healed) {
+          made.set(change.key, createPartMaterial(change.fromTone, "active"));
+        }
+
+        setHeroMaterials(made);
+
+        const timeline = gsap.timeline({
+          onComplete: () => {
+            setHeroMaterials(new Map());
+            dispose();
+          },
+        });
+
+        for (const change of healed) {
+          const material = made.get(change.key);
+
+          if (material === undefined) {
+            continue;
+          }
+
+          const to = new THREE.Color(readToken(change.toTone));
+
+          timeline.to(
+            material.color,
+            {
+              r: to.r,
+              g: to.g,
+              b: to.b,
+              duration: motionPresets.serviceSaved.color,
+              ease: motionPresets.ease,
+            },
+            0,
+          );
+          timeline.to(
+            material.emissive,
+            {
+              r: to.r,
+              g: to.g,
+              b: to.b,
+              duration: motionPresets.serviceSaved.color,
+              ease: motionPresets.ease,
+            },
+            0,
+          );
+        }
+
+        return dispose;
+      });
+    },
+    { dependencies: [savedChanges], revertOnUpdate: true },
+  );
+
   const handlePointerMove = (event: ThreeEvent<PointerEvent>) => {
     const key = pickComponentKey(event.intersections);
 
@@ -499,9 +674,12 @@ export function CarScene({ components, entrance }: CarSceneProps) {
           const sweptNow = !entering || swept.has(key);
           const tone = sweptNow ? toneFor(statuses[key]) : "unknown";
           const pulse = sweptNow && emphasis === "normal" ? pulseMaterials.get(key) : undefined;
+          // A healed part keeps its temporary material for the moment, even
+          // while it is the selected one, so the colour tween is visible.
+          const hero = sweptNow ? heroMaterials.get(key) : undefined;
           const material = isBody
             ? materials.shells[emphasis]
-            : (pulse ?? materials.parts[tone][emphasis]);
+            : (hero ?? pulse ?? materials.parts[tone][emphasis]);
 
           return (
             <group key={key} name={key} userData={{ componentKey: key }}>

@@ -8,6 +8,7 @@ import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { Button, FormProblem } from "@/components/ui/form";
 import type { CreateServiceRecordRequest, ServiceRecordResponse } from "@/lib/api-client";
 import { queryKeys, RECORD_MUTATION_KEYS } from "@/lib/query-keys";
+import { useServiceSavedStore } from "@/lib/service-saved";
 import { createRecord, loadCatalog, updateRecord } from "./api";
 import {
   isRecordFormField,
@@ -226,6 +227,9 @@ function LogServiceFields({
     RECORD_MUTATION_KEYS.forEach((key) => {
       void queryClient.invalidateQueries({ queryKey: key });
     });
+    // The garage listens for this to play DESIGN.md's "service saved" moment on
+    // the parts that were tagged. A save with no components has nothing to play.
+    useServiceSavedStore.getState().markSaved(values.componentKeys);
     onOpenChange(false);
   });
 

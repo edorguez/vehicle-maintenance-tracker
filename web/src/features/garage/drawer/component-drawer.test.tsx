@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { gsap } from "gsap";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentHealthResponse, ServiceRecordResponse } from "@/lib/api-client";
 import { loadCatalog } from "@/features/history/api";
 import { loadComponentHistory } from "../history";
@@ -104,7 +105,7 @@ function renderDrawer(
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
 
-  render(
+  const view = render(
     <QueryClientProvider client={client}>
       <ComponentDrawer
         component={component}
@@ -114,7 +115,7 @@ function renderDrawer(
     </QueryClientProvider>,
   );
 
-  return { client, onClose };
+  return { client, onClose, ...view };
 }
 
 beforeEach(() => {
@@ -122,6 +123,33 @@ beforeEach(() => {
   loadHistoryMock.mockResolvedValue({ items: [], total: 0 });
   loadCatalogMock.mockResolvedValue(catalog);
 });
+
+const nativeMatchMedia = window.matchMedia;
+
+afterEach(() => {
+  window.matchMedia = nativeMatchMedia;
+});
+
+/** Answer every condition gsap.matchMedia asks for in the drawer. */
+function stubMotion({ reduced, wide }: { reduced: boolean; wide: boolean }) {
+  window.matchMedia = vi.fn((query: string) => ({
+    matches:
+      query === "(prefers-reduced-motion: reduce)"
+        ? reduced
+        : query === "(prefers-reduced-motion: no-preference)"
+          ? !reduced
+          : query === "(min-width: 900px)"
+            ? wide
+            : false,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+}
 
 describe("ComponentDrawer", () => {
   it("shows the live status, last service, due point, interval and spend", async () => {
@@ -262,5 +290,28 @@ describe("ComponentDrawer", () => {
     window.dispatchEvent(handled);
 
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("slides in from the anchored edge and cleans the tween up on unmount", () => {
+    stubMotion({ reduced: false, wide: true });
+
+    const { unmount } = renderDrawer(trackedComponent());
+    const drawer = screen.getByRole("region", { name: "Tires and wheels" });
+
+    expect(gsap.getTweensOf(drawer)).not.toHaveLength(0);
+
+    unmount();
+
+    expect(gsap.getTweensOf(drawer)).toHaveLength(0);
+  });
+
+  it("opens in place under reduced motion", () => {
+    stubMotion({ reduced: true, wide: true });
+
+    renderDrawer(trackedComponent());
+
+    const drawer = screen.getByRole("region", { name: "Tires and wheels" });
+
+    expect(gsap.getTweensOf(drawer)).toHaveLength(0);
   });
 });

@@ -1,11 +1,15 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useGSAP } from "@gsap/react";
+import { gsap } from "gsap";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { CountUp } from "@/components/ui/count-up";
 import { LogServiceForm } from "@/features/history/log-service-form";
 import type { ComponentHealthResponse } from "@/lib/api-client";
 import { formatMileage, formatRecordDate, formatUsd } from "@/lib/format";
+import { motionPresets } from "@/lib/motion";
 import { queryKeys } from "@/lib/query-keys";
 import { loadComponentHistory } from "../history";
 import { displayForStatus } from "../status";
@@ -64,6 +68,44 @@ export function ComponentDrawer({ component, currentMileage, onClose }: Componen
   useEffect(() => {
     drawerRef.current?.focus();
   }, []);
+
+  // DESIGN.md Select: the camera eases to the part (in the scene) and the
+  // drawer slides in for 0.3 s. Reduced motion opens it in place.
+  useGSAP(
+    () => {
+      const node = drawerRef.current;
+
+      if (node === null) {
+        return;
+      }
+
+      const mm = gsap.matchMedia();
+
+      mm.add(
+        {
+          reduce: "(prefers-reduced-motion: reduce)",
+          wide: "(min-width: 900px)",
+        },
+        (context) => {
+          const conditions = context.conditions ?? {};
+
+          if (conditions.reduce) {
+            return;
+          }
+
+          // A right drawer on desktop, a bottom sheet below 900 px: the same
+          // element arrives from the edge it is anchored to.
+          gsap.from(node, {
+            xPercent: conditions.wide ? 100 : 0,
+            yPercent: conditions.wide ? 0 : 100,
+            duration: motionPresets.interaction.drawer,
+            ease: motionPresets.ease,
+          });
+        },
+      );
+    },
+    { scope: drawerRef },
+  );
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -204,7 +246,9 @@ export function ComponentDrawer({ component, currentMileage, onClose }: Componen
               <dd className="font-mono tabular-nums">{intervalText(component)}</dd>
 
               <dt className="text-ink-muted">Spent on jobs including this</dt>
-              <dd className="font-mono tabular-nums">{formatUsd(component.totalSpent)}</dd>
+              <dd className="font-mono tabular-nums">
+                <CountUp value={component.totalSpent} format={formatUsd} />
+              </dd>
             </dl>
             {/* docs/domain.md and SPEC.md owner decision 3: intervals are generic. */}
             <p className="mt-2 text-label text-ink-muted">

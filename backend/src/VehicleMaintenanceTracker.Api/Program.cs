@@ -11,6 +11,7 @@ using VehicleMaintenanceTracker.Api.Endpoints;
 using VehicleMaintenanceTracker.Api.Health;
 using VehicleMaintenanceTracker.Api.Middleware;
 using VehicleMaintenanceTracker.Api.RateLimiting;
+using VehicleMaintenanceTracker.Application.Records;
 using VehicleMaintenanceTracker.Application.Vehicles;
 using VehicleMaintenanceTracker.Infrastructure.Identity;
 using VehicleMaintenanceTracker.Infrastructure.Persistence;
@@ -37,6 +38,9 @@ builder.Services.AddScoped<IVehicleRepository, VehicleRepository>();
 builder.Services.AddScoped<CreateVehicle>();
 builder.Services.AddScoped<GetVehicle>();
 builder.Services.AddScoped<UpdateVehicle>();
+builder.Services.AddScoped<IServiceRecordRepository, ServiceRecordRepository>();
+builder.Services.AddScoped<CreateServiceRecord>();
+builder.Services.AddScoped<ListServiceRecords>();
 
 builder.Services.AddAuthorization();
 
@@ -175,6 +179,7 @@ app.MapStatusEndpoints();
 app.MapAuthEndpoints();
 app.MapCatalogEndpoints();
 app.MapVehicleEndpoints();
+app.MapServiceRecordEndpoints();
 
 app.Run();
 

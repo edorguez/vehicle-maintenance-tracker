@@ -34,9 +34,11 @@ class StageErrorBoundary extends Component<StageErrorBoundaryProps, StageErrorBo
 type CarStageProps = {
   /** Live GET /vehicle/health components; null until the panel's query resolves. */
   components: readonly ComponentHealthResponse[] | null;
+  /** DESIGN.md "Garage first load"; the page owns the once-per-session decision. */
+  entrance: boolean;
 };
 
-export default function CarStage({ components }: CarStageProps) {
+export default function CarStage({ components, entrance }: CarStageProps) {
   const [webglAvailable] = useState(isWebGLAvailable);
 
   if (!webglAvailable) {
@@ -51,7 +53,7 @@ export default function CarStage({ components }: CarStageProps) {
         dpr={[1, 2]}
         camera={{ position: [5.6, 3.2, 5.6], fov: 35, near: 0.1, far: 60 }}
       >
-        <CarScene components={components} />
+        <CarScene components={components} entrance={entrance} />
       </Canvas>
     </StageErrorBoundary>
   );

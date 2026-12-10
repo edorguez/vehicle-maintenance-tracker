@@ -1,12 +1,14 @@
 "use client";
 
+import { useGSAP } from "@gsap/react";
 import { Edges, Grid, OrbitControls } from "@react-three/drei";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { gsap } from "gsap";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import type { ComponentHealthResponse } from "@/lib/api-client";
 import { readToken } from "@/lib/design-tokens";
-import { usePrefersReducedMotion } from "@/lib/motion";
+import { attachSkipOnInput, motionPresets, usePrefersReducedMotion } from "@/lib/motion";
 import { CAR_PARTS, type MeshShape, type PartMesh, type Vec3 } from "../car-parts";
 import { statusesByKey, toneFor } from "../car-status";
 import {
@@ -18,13 +20,21 @@ import {
 import { useGarageStore } from "../store";
 import type { StatusTone } from "../status";
 import { emphasisFor, type PartEmphasis } from "./emphasis";
+import { entranceOrder, materializeDelay, sweepSchedule } from "./entrance";
 import { focusPose, partCenter } from "./focus";
 import { pickComponentKey } from "./picking";
 import { autoRotateFor } from "./reduced-motion";
+import { repairPulseKeys } from "./repair-pulse";
 
 const TONES: readonly StatusTone[] = ["good", "soon", "alert", "unknown"];
 const EMPHASES: readonly PartEmphasis[] = ["active", "normal", "dim"];
 const FOCUS_SECONDS = 0.7;
+/**
+ * How small a part is before it has materialized. A part grows in place from
+ * here to its full size, which reads as the car assembling itself.
+ */
+const PART_START_SCALE = 0.55;
+const NO_KEYS: ReadonlySet<ComponentKey> = new Set();
 
 const partLook: Record<PartEmphasis, { emissiveIntensity: number; opacity: number }> = {
   active: { emissiveIntensity: 0.9, opacity: 0.9 },
@@ -278,11 +288,24 @@ function groupOf(key: ComponentKey): ComponentGroup {
   return findComponent(key).group;
 }
 
-export function CarScene({
-  components,
-}: {
+/**
+ * The scale vectors of one part's meshes. GSAP tweens them, so a part grows in
+ * place: its meshes keep their own positions instead of collapsing to the car's
+ * origin the way scaling the whole group would.
+ */
+function partScales(scene: THREE.Scene, key: ComponentKey): THREE.Vector3[] {
+  const group = scene.getObjectByName(key);
+
+  return group ? group.children.map((child) => child.scale) : [];
+}
+
+type CarSceneProps = {
   components: readonly ComponentHealthResponse[] | null;
-}) {
+  /** DESIGN.md "Garage first load" runs once per session, so the page decides. */
+  entrance: boolean;
+};
+
+export function CarScene({ components, entrance }: CarSceneProps) {
   const materials = useMaterials();
   const hoveredKey = useGarageStore((state) => state.hoveredKey);
   const selectedKey = useGarageStore((state) => state.selectedKey);
@@ -299,6 +322,140 @@ export function CarScene({
   const statuses = useMemo(() => statusesByKey(components), [components]);
   const focusPoint =
     focus !== null && focus.key === selectedKey ? focus.point : null;
+  const scene = useThree((state) => state.scene);
+
+  // DESIGN.md "Garage first load": parts materialize front to back and take
+  // their status colour when the diagnostic sweep reaches them. `entering` is
+  // false for a finished car, so nothing is greyed out after the entrance.
+  const [entering, setEntering] = useState(entrance);
+  const [swept, setSwept] = useState<ReadonlySet<ComponentKey>>(NO_KEYS);
+
+  const needsRepairKeys = useMemo(
+    () => repairPulseKeys(componentKeys, statuses),
+    [statuses],
+  );
+
+  /**
+   * DESIGN.md: Needs repair pulses slowly. One material per such part lets it
+   * breathe on its own; reduced motion is a loop too, so it gets none at all.
+   */
+  const pulseMaterials = useMemo(() => {
+    const byKey = new Map<ComponentKey, THREE.MeshStandardMaterial>();
+
+    if (reducedMotion) {
+      return byKey;
+    }
+
+    for (const key of needsRepairKeys) {
+      byKey.set(key, createPartMaterial("alert", "normal"));
+    }
+
+    return byKey;
+  }, [needsRepairKeys, reducedMotion]);
+
+  useEffect(
+    () => () => {
+      for (const material of pulseMaterials.values()) {
+        material.dispose();
+      }
+    },
+    [pulseMaterials],
+  );
+
+  // The car assembles itself: the meshes of each part grow in place while the
+  // sweep hands out the status colours. GSAP owns the numbers, so the scene
+  // never re-renders per frame.
+  useGSAP(
+    () => {
+      if (!entrance) {
+        return;
+      }
+
+      let detach = () => {};
+
+      /** The finished car: full size, every status colour, no lower-layer motion. */
+      const finish = () => {
+        detach();
+        setSwept(new Set(componentKeys));
+        setEntering(false);
+      };
+
+      const mm = gsap.matchMedia();
+
+      // Reduced motion: the car is simply there, with no materialize and no sweep.
+      mm.add("(prefers-reduced-motion: reduce)", finish);
+
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        const { materialize, sweep } = motionPresets.garage;
+        const order = entranceOrder(componentKeys);
+        const timeline = gsap.timeline({ onComplete: finish });
+
+        setEntering(true);
+        setSwept(NO_KEYS);
+
+        order.forEach((key, index) => {
+          const scales = partScales(scene, key);
+
+          if (scales.length === 0) {
+            return;
+          }
+
+          timeline.fromTo(
+            scales,
+            { x: PART_START_SCALE, y: PART_START_SCALE, z: PART_START_SCALE },
+            {
+              x: 1,
+              y: 1,
+              z: 1,
+              duration: materialize.part,
+              ease: motionPresets.ease,
+            },
+            materializeDelay(index, order.length, materialize.spread),
+          );
+        });
+
+        for (const step of sweepSchedule(componentKeys, sweep)) {
+          timeline.call(
+            () => setSwept((current) => new Set(current).add(step.key)),
+            undefined,
+            step.at,
+          );
+        }
+
+        detach = attachSkipOnInput(() => timeline.progress(1));
+
+        return () => detach();
+      });
+    },
+    { dependencies: [entrance] },
+  );
+
+  // DESIGN.md allows exactly two loops: the idle rotation and this pulse.
+  useGSAP(
+    () => {
+      if (pulseMaterials.size === 0) {
+        return;
+      }
+
+      const { period, min, max } = motionPresets.garage.pulse;
+      const mm = gsap.matchMedia();
+
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.fromTo(
+          [...pulseMaterials.values()],
+          { emissiveIntensity: min },
+          {
+            emissiveIntensity: max,
+            duration: period / 2,
+            ease: "sine.inOut",
+            repeat: -1,
+            yoyo: true,
+          },
+        );
+      });
+    },
+    { dependencies: [pulseMaterials], revertOnUpdate: true },
+  );
 
   const handlePointerMove = (event: ThreeEvent<PointerEvent>) => {
     const key = pickComponentKey(event.intersections);
@@ -334,13 +491,17 @@ export function CarScene({
       <group onPointerMove={handlePointerMove} onClick={handleClick}>
         {componentKeys.map((key) => {
           const part = CAR_PARTS[key];
-          const tone = toneFor(statuses[key]);
           const isBody = key === "body";
           const isHighlighted = highlightedKey === key;
           const emphasis = emphasisFor(groupOf(key), mode, isHighlighted);
+          // The sweep colours a part in its turn; before that it is the same
+          // neutral tone as No data, so the finished car is read left to right.
+          const sweptNow = !entering || swept.has(key);
+          const tone = sweptNow ? toneFor(statuses[key]) : "unknown";
+          const pulse = sweptNow && emphasis === "normal" ? pulseMaterials.get(key) : undefined;
           const material = isBody
             ? materials.shells[emphasis]
-            : materials.parts[tone][emphasis];
+            : (pulse ?? materials.parts[tone][emphasis]);
 
           return (
             <group key={key} name={key} userData={{ componentKey: key }}>

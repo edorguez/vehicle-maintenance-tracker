@@ -51,15 +51,15 @@ Run db, api and web together; add DbContext, readiness check, status endpoint, O
 **Files likely touched:** `compose.yaml`, `backend/Dockerfile`, `web/Dockerfile`, `.env.example`, `VehicleMaintenanceTrackerDbContext`, status endpoint and test, generated client
 **Scope:** M · **Model:** `opencode-go/deepseek-v4.1-flash`
 
-## [ ] Task 4: Continuous integration
+## [x] Task 4: Continuous integration
 
 GitHub Actions for backend, web, Compose build, dependency checks and secret scanning.
 
 **Acceptance criteria:**
-- [ ] Runs on push and pull request
-- [ ] Fails on warnings, test failures, stale generated output, audit findings or secrets
-- [ ] Uses a private GitHub remote created before this task
-- [ ] Third-party Actions are pinned
+- [x] Runs on push and pull request
+- [x] Fails on warnings, test failures, stale generated output, audit findings or secrets
+- [x] Uses a private GitHub remote created before this task
+- [x] Third-party Actions are pinned
 
 **Verification:** A green run on GitHub in the private repository
 **Dependencies:** 3
@@ -67,8 +67,8 @@ GitHub Actions for backend, web, Compose build, dependency checks and secret sca
 **Scope:** S · **Model:** `opencode-go/deepseek-v4.1-flash`
 
 ### Checkpoint after Task 4
-- [ ] Tests and builds pass
-- [ ] Clean clone runs; CI is green
+- [x] Tests and builds pass
+- [x] Clean clone runs; CI is green
 - [ ] Owner approves before continuing
 
 ## [ ] Task 5: 3D car spike with fake data

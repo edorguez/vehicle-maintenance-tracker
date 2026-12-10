@@ -15,7 +15,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "gen:api": "openapi-ts",
-    "gen:api:check": "pnpm gen:api && git diff --exit-code -- src/lib/api && test -z \"$(git status --porcelain -- src/lib/api)\""
+    "gen:api:check": "pnpm gen:api && git diff --exit-code -- src/lib/api && test -z \"$(git status --porcelain -- src/lib/api)\"",
+    "a11y:axe": "node scripts/axe.mjs",
+    "a11y:lighthouse": "node scripts/lighthouse.mjs",
+    "a11y:keyboard": "node scripts/keyboard.mjs",
+    "a11y:screens": "node scripts/screenshots.mjs",
+    "a11y": "pnpm a11y:axe && pnpm a11y:lighthouse && pnpm a11y:keyboard && pnpm a11y:screens"
   },
   "dependencies": {
     "@fontsource-variable/saira": "5.3.1",
@@ -37,7 +42,9 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@hey-api/openapi-ts": "0.99.0",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/turbopack": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",
@@ -50,6 +57,7 @@
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.1",
     "jsdom": "31.0.1",
+    "lighthouse": "13.8.0",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "vite": "8.4.2",

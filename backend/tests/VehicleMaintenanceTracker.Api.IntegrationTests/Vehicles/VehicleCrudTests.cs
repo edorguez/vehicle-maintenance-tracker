@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
 using VehicleMaintenanceTracker.Api.IntegrationTests.Auth;
+using VehicleMaintenanceTracker.Api.IntegrationTests.Records;
 
 namespace VehicleMaintenanceTracker.Api.IntegrationTests.Vehicles;
 
@@ -393,6 +394,48 @@ public sealed class VehicleCrudTests(AuthDatabaseFixture database)
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task UpdateOdometer_BelowTheHighestRecordMileage_ReturnsValidationProblemForMileage()
+    {
+        using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+        await ServiceRecordTestClient.RegisterWithVehicleAsync(client, "odometer-floor");
+        using var record = await ServiceRecordTestClient.CreateAsync(
+            client,
+            ServiceRecordTestClient.Body(("mileage", 60_000)));
+        Assert.Equal(HttpStatusCode.Created, record.StatusCode);
+
+        using var response = await VehicleTestClient.UpdateOdometerAsync(
+            client, new GameObject { ["mileage"] = 59_999 });
+
+        await AssertValidationErrorAsync(response, "mileage");
+
+        using var get = await VehicleTestClient.GetAsync(client);
+        var vehicle = await VehicleTestClient.ReadVehicleAsync(get);
+        Assert.Equal(60_000, vehicle.CurrentMileage);
+    }
+
+    [Fact]
+    public async Task UpdateOdometer_AtTheHighestRecordMileage_IsAccepted()
+    {
+        using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+        await ServiceRecordTestClient.RegisterWithVehicleAsync(client, "odometer-at-floor");
+        using var record = await ServiceRecordTestClient.CreateAsync(
+            client,
+            ServiceRecordTestClient.Body(("mileage", 60_000)));
+        Assert.Equal(HttpStatusCode.Created, record.StatusCode);
+
+        using var response = await VehicleTestClient.UpdateOdometerAsync(
+            client, new GameObject { ["mileage"] = 60_000 });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var vehicle = await VehicleTestClient.ReadVehicleAsync(response);
+        Assert.Equal(60_000, vehicle.CurrentMileage);
     }
 
     private static async Task AssertValidationErrorAsync(

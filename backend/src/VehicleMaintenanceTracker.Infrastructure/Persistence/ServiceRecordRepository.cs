@@ -90,6 +90,13 @@ public sealed class ServiceRecordRepository(VehicleMaintenanceTrackerDbContext c
         await context.SaveChangesAsync(cancellationToken);
     }
 
+    public Task<int?> HighestMileageForVehicleAsync(
+        Guid vehicleId,
+        CancellationToken cancellationToken) =>
+        context.ServiceRecords
+            .Where(record => record.VehicleId == vehicleId)
+            .MaxAsync(record => (int?)record.Mileage, cancellationToken);
+
     public async Task<ServiceRecordPage> ListForVehicleAsync(
         Guid vehicleId,
         ServiceRecordFilter filter,

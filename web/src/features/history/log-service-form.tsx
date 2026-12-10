@@ -352,11 +352,11 @@ function LogServiceFields({
                 }
 
                 return (
-                  <div key={group}>
-                    <p className="text-label uppercase tracking-wide text-ink-muted">
+                  <fieldset key={group} className="space-y-1">
+                    <legend className="text-label uppercase tracking-wide text-ink-muted">
                       {label}
-                    </p>
-                    <ul className="mt-1 grid gap-1 sm:grid-cols-2">
+                    </legend>
+                    <ul className="grid gap-1 sm:grid-cols-2">
                       {items.map((component) => (
                         <li key={component.key}>
                           <label className="flex items-center gap-2 text-meta text-ink">
@@ -371,7 +371,7 @@ function LogServiceFields({
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </fieldset>
                 );
               })}
             </div>

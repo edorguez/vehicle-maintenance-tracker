@@ -101,13 +101,15 @@ describe("LogServiceForm", () => {
     expect(screen.getByLabelText("Notes (optional)")).toBeInTheDocument();
 
     expect(await screen.findByLabelText("Tires and wheels")).toBeInTheDocument();
-    const components = within(
-      screen.getByRole("group", { name: "Components (optional)" }),
-    );
-    expect(components.getByText("Parts")).toBeInTheDocument();
-    expect(components.getByText("Fluids")).toBeInTheDocument();
-    expect(components.getByText("Other")).toBeInTheDocument();
-    expect(components.getByLabelText("Seats")).toBeInTheDocument();
+
+    // Each visible caption is a programmatically named group, not just text.
+    const parts = within(screen.getByRole("group", { name: "Parts" }));
+    const fluids = within(screen.getByRole("group", { name: "Fluids" }));
+    const other = within(screen.getByRole("group", { name: "Other" }));
+
+    expect(parts.getByLabelText("Tires and wheels")).toBeInTheDocument();
+    expect(fluids.getByLabelText("Engine oil")).toBeInTheDocument();
+    expect(other.getByLabelText("Seats")).toBeInTheDocument();
   });
 
   it("blocks a blank title before calling the API", async () => {

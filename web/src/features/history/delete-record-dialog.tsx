@@ -1,6 +1,8 @@
 "use client";
 
 import { Dialog } from "radix-ui";
+import type { RefObject } from "react";
+import { restoreDialogFocus } from "@/components/ui/restore-focus";
 
 type DeleteRecordDialogProps = {
   title: string;
@@ -8,6 +10,7 @@ type DeleteRecordDialogProps = {
   problem: string | null;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
+  triggerRef?: RefObject<HTMLElement | null>;
 };
 
 /**
@@ -20,12 +23,16 @@ export function DeleteRecordDialog({
   problem,
   onOpenChange,
   onConfirm,
+  triggerRef,
 }: DeleteRecordDialogProps) {
   return (
     <Dialog.Root open onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-bay/85" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-panel border border-line bg-panel p-5 text-ink">
+        <Dialog.Content
+          onCloseAutoFocus={(event) => restoreDialogFocus(event, triggerRef)}
+          className="fixed left-1/2 top-1/2 z-50 w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-panel border border-line bg-panel p-5 text-ink"
+        >
           <Dialog.Title className="font-display text-title">
             Delete this record?
           </Dialog.Title>

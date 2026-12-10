@@ -109,7 +109,7 @@ export function Odometer({ mileage, onSave }: OdometerProps) {
           className="w-28 rounded-control border border-line bg-bay px-2 py-1 font-mono text-meta text-ink aria-[invalid=true]:border-alert"
         />
         {hint ? (
-          <p id="odometer-hint" className="text-label text-ink-muted">
+          <p id="odometer-hint" role="status" className="text-label text-ink-muted">
             {hint}
           </p>
         ) : null}

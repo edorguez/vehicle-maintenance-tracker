@@ -60,6 +60,9 @@ export function ComponentDrawer({ component, currentMileage, onClose }: Componen
   const issue = component.openIssue;
   const queryClient = useQueryClient();
   const drawerRef = useRef<HTMLElement>(null);
+  const logTriggerRef = useRef<HTMLButtonElement>(null);
+  const reportTriggerRef = useRef<HTMLButtonElement>(null);
+  const deleteTriggerRef = useRef<HTMLButtonElement>(null);
 
   const [logging, setLogging] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -323,6 +326,7 @@ export function ComponentDrawer({ component, currentMileage, onClose }: Componen
             </p>
             <button
               type="button"
+              ref={deleteTriggerRef}
               onClick={openDeleteDialog}
               className="mt-2 rounded-control border border-line px-3 py-1.5 text-meta text-ink"
             >
@@ -350,6 +354,7 @@ export function ComponentDrawer({ component, currentMileage, onClose }: Componen
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
           <button
             type="button"
+            ref={logTriggerRef}
             onClick={() => setLogging(true)}
             className="rounded-control bg-scan px-3 py-1.5 text-meta font-semibold text-bay"
           >
@@ -361,6 +366,7 @@ export function ComponentDrawer({ component, currentMileage, onClose }: Componen
           {untracked || issue !== null ? null : (
             <button
               type="button"
+              ref={reportTriggerRef}
               onClick={openReportDialog}
               className="rounded-control border border-alert/60 px-3 py-1.5 text-meta text-alert"
             >
@@ -382,6 +388,7 @@ export function ComponentDrawer({ component, currentMileage, onClose }: Componen
       <LogServiceForm
         open={logging}
         onOpenChange={setLogging}
+        triggerRef={logTriggerRef}
         defaultComponentKeys={[component.key]}
         defaultMileage={currentMileage}
       />
@@ -393,6 +400,7 @@ export function ComponentDrawer({ component, currentMileage, onClose }: Componen
         problem={reportProblemMessage}
         onOpenChange={setReporting}
         onSubmit={submitReport}
+        triggerRef={reportTriggerRef}
       />
 
       <DeleteIssueDialog
@@ -402,6 +410,7 @@ export function ComponentDrawer({ component, currentMileage, onClose }: Componen
         problem={deleteProblemMessage}
         onOpenChange={setDeletingIssue}
         onConfirm={confirmDelete}
+        triggerRef={deleteTriggerRef}
       />
     </section>
   );

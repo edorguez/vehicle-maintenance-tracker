@@ -308,6 +308,9 @@ describe("SettingsPage", () => {
     expect(odometer).toHaveAccessibleDescription(
       "Whole miles only. Remove the decimal to save.",
     );
+    expect(
+      screen.getByText("Whole miles only. Remove the decimal to save."),
+    ).toHaveAttribute("role", "status");
   });
 
   it("keeps both sections headed while the car is still loading", async () => {

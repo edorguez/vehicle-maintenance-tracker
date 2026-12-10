@@ -52,6 +52,7 @@ export default function HistoryPage() {
   // The row that opened the dialog is gone after a delete, so focus moves to the
   // page heading instead of falling back to the top of the document.
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const dialogTriggerRef = useRef<HTMLElement | null>(null);
   const [deleteCount, setDeleteCount] = useState(0);
   // Stays mounted for the life of the screen: the result must be announced even
   // when the delete empties the list and the timeline swaps to its empty state.
@@ -69,6 +70,12 @@ export default function HistoryPage() {
     const query = historyQueryString(next);
 
     router.replace(query === "" ? "/history" : `/history?${query}`);
+  }
+
+  /** Remembers the control opening a dialog so closing it can restore focus. */
+  function rememberDialogTrigger() {
+    dialogTriggerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
   }
 
   // A new filter starts at page 1; the old page number would point at rows that
@@ -152,10 +159,12 @@ export default function HistoryPage() {
             }}
             onFirstPage={() => applyFilters({ ...filters, page: 1 })}
             onEdit={(record) => {
+              rememberDialogTrigger();
               setEditing(record);
               setFormOpen(true);
             }}
             onDelete={(record) => {
+              rememberDialogTrigger();
               setDeleteProblem(null);
               setDeleteTarget(record);
             }}
@@ -198,6 +207,7 @@ export default function HistoryPage() {
           }
         }}
         record={editing ?? undefined}
+        triggerRef={dialogTriggerRef}
       />
 
       {deleteTarget !== null ? (
@@ -205,6 +215,7 @@ export default function HistoryPage() {
           title={deleteTarget.title}
           pending={deleting}
           problem={deleteProblem}
+          triggerRef={dialogTriggerRef}
           onOpenChange={(open) => {
             if (!open) {
               setDeleteTarget(null);

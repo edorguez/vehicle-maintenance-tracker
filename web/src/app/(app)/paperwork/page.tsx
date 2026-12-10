@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import type { RenewalResponse } from "@/lib/api-client";
 import { formatRecordDate } from "@/lib/format";
 import { queryKeys, RENEWAL_MUTATION_KEYS } from "@/lib/query-keys";
@@ -25,6 +25,14 @@ export default function PaperworkPage() {
   const [deleting, setDeleting] = useState(false);
   const [deleteProblem, setDeleteProblem] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const formTriggerRef = useRef<HTMLElement | null>(null);
+  const deleteTriggerRef = useRef<HTMLElement | null>(null);
+
+  /** Remembers the control opening a dialog so closing it can restore focus. */
+  function rememberTrigger(target: RefObject<HTMLElement | null>) {
+    target.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
 
   async function confirmDelete() {
     if (deleteTarget === null) {
@@ -71,6 +79,7 @@ export default function PaperworkPage() {
         <button
           type="button"
           onClick={() => {
+            rememberTrigger(formTriggerRef);
             setEditing(null);
             setFormOpen(true);
           }}
@@ -100,10 +109,12 @@ export default function PaperworkPage() {
             void renewalsQuery.refetch();
           }}
           onEdit={(renewal) => {
+            rememberTrigger(formTriggerRef);
             setEditing(renewal);
             setFormOpen(true);
           }}
           onDelete={(renewal) => {
+            rememberTrigger(deleteTriggerRef);
             setDeleteProblem(null);
             setDeleteTarget(renewal);
           }}
@@ -119,6 +130,7 @@ export default function PaperworkPage() {
           }
         }}
         renewal={editing ?? undefined}
+        triggerRef={formTriggerRef}
       />
 
       {deleteTarget !== null ? (
@@ -126,6 +138,7 @@ export default function PaperworkPage() {
           type={deleteTarget.type}
           pending={deleting}
           problem={deleteProblem}
+          triggerRef={deleteTriggerRef}
           onOpenChange={(open) => {
             if (!open) {
               setDeleteTarget(null);

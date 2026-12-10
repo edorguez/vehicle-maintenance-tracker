@@ -41,6 +41,10 @@ describe("Odometer", () => {
     expect(
       screen.getByText("Whole miles only. Remove the decimal to save."),
     ).toBeVisible();
+    // The hint is live: it appears while the user is still in the field.
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Whole miles only. Remove the decimal to save.",
+    );
   });
 
   it("explains why Save is disabled when the reading is empty", () => {

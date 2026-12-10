@@ -100,7 +100,11 @@ export function OdometerForm({ currentMileage }: OdometerFormProps) {
             className="w-32 rounded-control border border-line bg-bay px-2 py-1 font-mono text-meta text-ink aria-[invalid=true]:border-alert"
           />
           {hint ? (
-            <p id="settings-odometer-hint" className="mt-1 text-label text-ink-muted">
+            <p
+              id="settings-odometer-hint"
+              role="status"
+              className="mt-1 text-label text-ink-muted"
+            >
               {hint}
             </p>
           ) : null}

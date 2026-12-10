@@ -3,9 +3,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog } from "radix-ui";
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { Button, FormProblem } from "@/components/ui/form";
+import { restoreDialogFocus } from "@/components/ui/restore-focus";
 import type { CreateServiceRecordRequest, ServiceRecordResponse } from "@/lib/api-client";
 import { queryKeys, RECORD_MUTATION_KEYS } from "@/lib/query-keys";
 import { useServiceSavedStore } from "@/lib/service-saved";
@@ -26,6 +27,8 @@ type LogServiceFormProps = {
   defaultMileage?: number;
   /** Present when the garage drawer logs service for one component. */
   defaultComponentKeys?: string[];
+  /** The control that opened the dialog, so closing can return focus to it. */
+  triggerRef?: RefObject<HTMLElement | null>;
 };
 
 const COMPONENT_GROUPS = [
@@ -155,12 +158,16 @@ export function LogServiceForm({
   record,
   defaultMileage,
   defaultComponentKeys,
+  triggerRef,
 }: LogServiceFormProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-bay/85" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[min(44rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-panel border border-line bg-panel p-5 text-ink">
+        <Dialog.Content
+          onCloseAutoFocus={(event) => restoreDialogFocus(event, triggerRef)}
+          className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[min(44rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-panel border border-line bg-panel p-5 text-ink"
+        >
           {/* Mounted only while open, so every open starts from fresh defaults. */}
           <LogServiceFields
             onOpenChange={onOpenChange}

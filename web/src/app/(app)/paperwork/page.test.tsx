@@ -276,6 +276,24 @@ describe("PaperworkPage", () => {
     );
   });
 
+  it("returns focus to the control that opened the form", async () => {
+    renderPage();
+
+    await screen.findByRole("table");
+    const add = screen.getByRole("button", { name: "Add paperwork" });
+    add.focus();
+    fireEvent.click(add);
+
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(add).toHaveFocus());
+  });
+
   it("gives two renewals of the same type different button names", async () => {
     loadRenewalsMock.mockResolvedValue([insurance, secondInsurance]);
 

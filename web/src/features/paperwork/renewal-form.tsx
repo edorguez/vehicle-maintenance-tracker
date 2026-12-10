@@ -3,9 +3,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog } from "radix-ui";
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { Button, FormProblem } from "@/components/ui/form";
+import { restoreDialogFocus } from "@/components/ui/restore-focus";
 import type { CreateRenewalRequest, RenewalResponse } from "@/lib/api-client";
 import { RENEWAL_MUTATION_KEYS } from "@/lib/query-keys";
 import { createRenewalRecord, updateRenewalRecord } from "./api";
@@ -22,6 +23,8 @@ type RenewalFormProps = {
   onOpenChange: (open: boolean) => void;
   /** Present when the screen opens the form to correct a renewal. */
   renewal?: RenewalResponse;
+  /** The control that opened the dialog, so closing can return focus to it. */
+  triggerRef?: RefObject<HTMLElement | null>;
 };
 
 const inputClass =
@@ -110,12 +113,15 @@ function TextField({
  * date. docs/domain.md keeps the status derived from that date, so the form
  * never asks for one; a save invalidates renewals and Needs attention.
  */
-export function RenewalForm({ open, onOpenChange, renewal }: RenewalFormProps) {
+export function RenewalForm({ open, onOpenChange, renewal, triggerRef }: RenewalFormProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-bay/85" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-panel border border-line bg-panel p-5 text-ink">
+        <Dialog.Content
+          onCloseAutoFocus={(event) => restoreDialogFocus(event, triggerRef)}
+          className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-panel border border-line bg-panel p-5 text-ink"
+        >
           {/* Mounted only while open, so every open starts from fresh defaults. */}
           <RenewalFields
             onOpenChange={onOpenChange}

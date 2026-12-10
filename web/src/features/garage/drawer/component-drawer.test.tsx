@@ -85,7 +85,7 @@ beforeEach(() => {
 
 describe("ComponentDrawer", () => {
   it("shows the live status, last service, due point, interval and spend", async () => {
-    loadHistoryMock.mockResolvedValue([record]);
+    loadHistoryMock.mockResolvedValue({ items: [record], total: 1 });
 
     renderDrawer(trackedComponent());
 
@@ -98,13 +98,38 @@ describe("ComponentDrawer", () => {
     expect(text).toContain("51,200 mi");
     expect(text).toContain("6,000 mi");
     expect(text).toContain("6 months");
+    expect(text).toContain("Generic estimate. Check your owner's manual.");
     expect(text).toContain("$119.00");
 
     expect(await within(drawer).findByText("Tire rotation and alignment")).toBeInTheDocument();
   });
 
+  it("moves focus into the named region when it opens", () => {
+    loadHistoryMock.mockResolvedValue({ items: [], total: 0 });
+
+    renderDrawer(trackedComponent());
+
+    expect(screen.getByRole("region", { name: "Tires and wheels" })).toHaveFocus();
+  });
+
+  it("says how many records exist beyond the page it fetched", async () => {
+    const records = Array.from({ length: 5 }, (_, index) => ({
+      ...record,
+      id: `019b0000-0000-7000-8000-00000000000${index}`,
+      title: `Record ${index + 1}`,
+    }));
+
+    loadHistoryMock.mockResolvedValue({ items: records, total: 12 });
+
+    renderDrawer(trackedComponent());
+
+    expect(
+      await screen.findByText("The 5 most recent of 12 records, newest first."),
+    ).toBeInTheDocument();
+  });
+
   it("shows untracked parts as Untracked and without a service interval", async () => {
-    loadHistoryMock.mockResolvedValue([]);
+    loadHistoryMock.mockResolvedValue({ items: [], total: 0 });
 
     renderDrawer(untrackedComponent);
 
@@ -127,7 +152,7 @@ describe("ComponentDrawer", () => {
   it("explains a failed history read and retries", async () => {
     loadHistoryMock
       .mockRejectedValueOnce(new Error("The history could not be loaded. Try again."))
-      .mockResolvedValueOnce([record]);
+      .mockResolvedValueOnce({ items: [record], total: 1 });
 
     renderDrawer(trackedComponent());
 
@@ -139,7 +164,7 @@ describe("ComponentDrawer", () => {
   });
 
   it("links to the full history for this component", () => {
-    loadHistoryMock.mockResolvedValue([]);
+    loadHistoryMock.mockResolvedValue({ items: [], total: 0 });
 
     renderDrawer(trackedComponent());
 
@@ -150,7 +175,7 @@ describe("ComponentDrawer", () => {
   });
 
   it("closes with the button and with Escape", async () => {
-    loadHistoryMock.mockResolvedValue([]);
+    loadHistoryMock.mockResolvedValue({ items: [], total: 0 });
 
     const { onClose } = renderDrawer(trackedComponent());
 
@@ -159,5 +184,21 @@ describe("ComponentDrawer", () => {
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves an Escape already handled by an open dialog to that dialog", () => {
+    loadHistoryMock.mockResolvedValue({ items: [], total: 0 });
+
+    const { onClose } = renderDrawer(trackedComponent());
+    const handled = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+
+    handled.preventDefault();
+    window.dispatchEvent(handled);
+
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

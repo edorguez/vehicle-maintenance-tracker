@@ -94,7 +94,7 @@ function ComponentEntry({
   return (
     <button
       type="button"
-      onClick={() => select(componentKey)}
+      onClick={(event) => select(componentKey, event.currentTarget)}
       className={entryClass}
     >
       <StatusMark status={item.status} />

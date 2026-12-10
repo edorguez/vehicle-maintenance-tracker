@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { ComponentHealthResponse } from "@/lib/api-client";
 import { formatMileage, formatRecordDate, formatUsd } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
@@ -22,12 +22,24 @@ type ComponentDrawerProps = {
 export function ComponentDrawer({ component, onClose }: ComponentDrawerProps) {
   const display = displayForStatus(component.status);
   const untracked = component.group === "untracked";
+  const sectionRef = useRef<HTMLElement>(null);
+
+  // The drawer is rendered before the panel in DOM order, so focus it on open:
+  // a keyboard or screen-reader user hears the named region and can tab through
+  // it instead of silently missing that details appeared.
+  useEffect(() => {
+    sectionRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        onClose();
+      // Radix dialogs dismiss on Escape and preventDefault; this drawer must
+      // not close behind an open Log service dialog.
+      if (event.defaultPrevented || event.key !== "Escape") {
+        return;
       }
+
+      onClose();
     }
 
     window.addEventListener("keydown", handleKeyDown);
@@ -37,6 +49,8 @@ export function ComponentDrawer({ component, onClose }: ComponentDrawerProps) {
 
   return (
     <section
+      ref={sectionRef}
+      tabIndex={-1}
       aria-labelledby="component-drawer-heading"
       className="rounded-panel border border-scan/60 bg-panel p-4"
     >
@@ -67,19 +81,25 @@ export function ComponentDrawer({ component, onClose }: ComponentDrawerProps) {
           </p>
         </>
       ) : (
-        <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-meta">
-          <dt className="text-ink-muted">Last serviced</dt>
-          <dd className="font-mono tabular-nums">{lastServiced(component)}</dd>
+        <>
+          <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-meta">
+            <dt className="text-ink-muted">Last serviced</dt>
+            <dd className="font-mono tabular-nums">{lastServiced(component)}</dd>
 
-          <dt className="text-ink-muted">Due</dt>
-          <dd className="font-mono tabular-nums">{duePoint(component)}</dd>
+            <dt className="text-ink-muted">Due</dt>
+            <dd className="font-mono tabular-nums">{duePoint(component)}</dd>
 
-          <dt className="text-ink-muted">Interval</dt>
-          <dd className="font-mono tabular-nums">{intervalText(component)}</dd>
+            <dt className="text-ink-muted">Interval</dt>
+            <dd className="font-mono tabular-nums">{intervalText(component)}</dd>
 
-          <dt className="text-ink-muted">Spent on jobs including this</dt>
-          <dd className="font-mono tabular-nums">{formatUsd(component.totalSpent)}</dd>
-        </dl>
+            <dt className="text-ink-muted">Spent on jobs including this</dt>
+            <dd className="font-mono tabular-nums">{formatUsd(component.totalSpent)}</dd>
+          </dl>
+          {/* docs/domain.md and SPEC.md owner decision 3: intervals are generic. */}
+          <p className="mt-2 text-label text-ink-muted">
+            Generic estimate. Check your owner&apos;s manual.
+          </p>
+        </>
       )}
 
       <section aria-labelledby="component-history-heading" className="mt-4">
@@ -133,8 +153,9 @@ function ComponentHistory({ componentKey }: { componentKey: string }) {
     );
   }
 
-  const records = historyQuery.data ?? [];
-  const total = records.length;
+  const history = historyQuery.data;
+  const records = history?.items ?? [];
+  const total = history?.total ?? records.length;
 
   if (records.length === 0) {
     return (
@@ -144,11 +165,16 @@ function ComponentHistory({ componentKey }: { componentKey: string }) {
     );
   }
 
+  // The list is capped at COMPONENT_HISTORY_LIMIT, so say how many are shown
+  // when the component has more records than the drawer fetched.
+  const summary =
+    total > records.length
+      ? `The ${records.length} most recent of ${total} records, newest first.`
+      : `${total === 1 ? "1 record" : `${total} records`}, newest first.`;
+
   return (
     <>
-      <p className="mt-2 text-meta text-ink-muted">
-        {total === 1 ? "1 record" : `${total} records`}, newest first.
-      </p>
+      <p className="mt-2 text-meta text-ink-muted">{summary}</p>
       <ol className="mt-2 space-y-1">
         {records.map((record) => (
           <li key={record.id} className="rounded-control border border-line bg-bay p-2">

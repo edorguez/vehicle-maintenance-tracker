@@ -81,7 +81,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   useGarageStore.setState({ selectedKey: null, hoveredKey: null, mode: "parts" });
   loadHealthMock.mockResolvedValue(health);
-  loadHistoryMock.mockResolvedValue([]);
+  loadHistoryMock.mockResolvedValue({ items: [], total: 0 });
 });
 
 describe("GaragePage", () => {
@@ -136,19 +136,20 @@ describe("GaragePage", () => {
     renderPage();
 
     const panel = await screen.findByRole("region", { name: "Components" });
+    const tires = await within(panel).findByRole("button", { name: /Tires and wheels/ });
 
-    fireEvent.click(
-      await within(panel).findByRole("button", { name: /Tires and wheels/ }),
-    );
+    fireEvent.click(tires);
 
     const drawer = await screen.findByRole("region", { name: "Tires and wheels" });
 
     expect(useGarageStore.getState().selectedKey).toBe("tires");
+    expect(drawer).toHaveFocus();
 
     fireEvent.click(within(drawer).getByRole("button", { name: "Close component details" }));
 
     expect(screen.queryByRole("region", { name: "Tires and wheels" })).not.toBeInTheDocument();
     expect(useGarageStore.getState().selectedKey).toBeNull();
+    expect(tires).toHaveFocus();
   });
 
   it("keeps the pill and states the panel is loading", async () => {

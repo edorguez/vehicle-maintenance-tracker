@@ -13,15 +13,23 @@ beforeEach(() => {
 });
 
 describe("loadComponentHistory", () => {
-  it("asks the API for this component, newest first, and returns its items", async () => {
+  it("asks the API for this component, newest first, and returns its items and total", async () => {
     listMock.mockResolvedValue({
-      data: { items: [], page: 1, pageSize: 5, total: 0 },
+      data: { items: [], page: 1, pageSize: 5, total: 12 },
     } as never);
 
-    await expect(loadComponentHistory("tires")).resolves.toEqual([]);
+    await expect(loadComponentHistory("tires")).resolves.toEqual({ items: [], total: 12 });
     expect(listMock).toHaveBeenCalledWith({
       query: { component: "tires", page: 1, pageSize: 5 },
     });
+  });
+
+  it("converts a string decimal total from the API", async () => {
+    listMock.mockResolvedValue({
+      data: { items: [], page: 1, pageSize: 5, total: "12" },
+    } as never);
+
+    await expect(loadComponentHistory("tires")).resolves.toEqual({ items: [], total: 12 });
   });
 
   it("throws the ProblemDetails detail so the drawer can show and retry it", async () => {

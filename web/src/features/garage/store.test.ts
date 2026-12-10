@@ -8,6 +8,7 @@ describe("garage store", () => {
       hoveredKey: null,
       mode: "parts",
       interacted: false,
+      selectionTrigger: null,
     });
   });
 
@@ -36,6 +37,20 @@ describe("garage store", () => {
     useGarageStore.getState().clearSelection();
 
     expect(useGarageStore.getState().selectedKey).toBeNull();
+  });
+
+  it("returns focus to the control that opened the drawer", () => {
+    const trigger = document.createElement("button");
+    document.body.append(trigger);
+
+    useGarageStore.getState().select("engine", trigger);
+    trigger.blur();
+    useGarageStore.getState().clearSelection();
+
+    expect(document.activeElement).toBe(trigger);
+    expect(useGarageStore.getState().selectionTrigger).toBeNull();
+
+    trigger.remove();
   });
 
   it("starts on parts and switches the panel mode to fluids", () => {

@@ -8,11 +8,17 @@ const LOAD_FALLBACK = "The history for this component could not be loaded. Try a
 
 /**
  * docs/api.md: GET /service-records?component=... is already ordered newest
- * first, so the drawer never re-sorts the server's deterministic order.
+ * first, so the drawer never re-sorts the server's deterministic order. The
+ * total lets the drawer say how many records exist beyond the page it fetched.
  */
+export type ComponentHistory = {
+  items: ServiceRecordResponse[];
+  total: number;
+};
+
 export async function loadComponentHistory(
   key: string,
-): Promise<ServiceRecordResponse[]> {
+): Promise<ComponentHistory> {
   const { data, error } = await listServiceRecords({
     query: { component: key, page: 1, pageSize: COMPONENT_HISTORY_LIMIT },
   });
@@ -21,5 +27,5 @@ export async function loadComponentHistory(
     throw new Error(readProblem(error, LOAD_FALLBACK).message);
   }
 
-  return data.items;
+  return { items: data.items, total: Number(data.total) };
 }

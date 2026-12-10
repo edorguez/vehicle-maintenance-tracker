@@ -149,9 +149,9 @@ function useSelectHandlers(key: string) {
   return {
     selected: componentKey !== null && selectedKey === componentKey,
     hovered: componentKey !== null && hoveredKey === componentKey,
-    select: () => {
+    select: (trigger?: HTMLElement | null) => {
       if (componentKey !== null) {
-        select(componentKey);
+        select(componentKey, trigger ?? null);
       }
     },
     hoverIn: () => {
@@ -173,7 +173,7 @@ function ComponentRow({ component }: { component: ComponentHealthResponse }) {
     <button
       type="button"
       aria-current={row.selected ? "true" : undefined}
-      onClick={row.select}
+      onClick={(event) => row.select(event.currentTarget)}
       onPointerEnter={row.hoverIn}
       onPointerLeave={row.hoverOut}
       onFocus={row.hoverIn}
@@ -228,7 +228,7 @@ function FluidGauge({ component }: { component: ComponentHealthResponse }) {
     <button
       type="button"
       aria-current={row.selected ? "true" : undefined}
-      onClick={row.select}
+      onClick={(event) => row.select(event.currentTarget)}
       onPointerEnter={row.hoverIn}
       onPointerLeave={row.hoverOut}
       onFocus={row.hoverIn}

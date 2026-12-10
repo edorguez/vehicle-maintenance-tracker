@@ -71,16 +71,16 @@ GitHub Actions for backend, web, Compose build, dependency checks and secret sca
 - [x] Clean clone runs; CI is green
 - [x] Owner approves before continuing
 
-## [ ] Task 5: 3D car spike with fake data
+## [x] Task 5: 3D car spike with fake data
 
 Procedural X-ray car with one named group per catalog key, orbit, hover label, click selection, store and no-WebGL fallback.
 
 **Acceptance criteria:**
-- [ ] Every part, fluid and untracked key in `docs/domain.md` is hoverable and selectable
-- [ ] The body shell is selectable without blocking smaller parts
-- [ ] Statuses come from a local fixture
-- [ ] Measured 10-second idle sample is about 60 fps and under 150 draw calls on the recorded laptop/browser
-- [ ] Unit test proves every catalog key has a mesh
+- [x] Every part, fluid and untracked key in `docs/domain.md` is hoverable and selectable
+- [x] The body shell is selectable without blocking smaller parts
+- [x] Statuses come from a local fixture
+- [x] Measured 10-second idle sample is about 60 fps and under 150 draw calls on the recorded laptop/browser
+- [x] Unit test proves every catalog key has a mesh
 
 **Verification:** Manual browser check with Chrome DevTools MCP screenshots and performance trace; `pnpm -C web test`
 **Dependencies:** 2
@@ -88,7 +88,7 @@ Procedural X-ray car with one named group per catalog key, orbit, hover label, c
 **Scope:** L (split shell and parts if needed) · **Model:** `opencode-go/kimi-k3.1-pro`
 
 ### Checkpoint after Task 5
-- [ ] Tests and builds pass
+- [x] Tests and builds pass
 - [ ] **3D go/no-go:** the car is good enough to continue or is simplified now
 - [ ] Owner approves before continuing
 

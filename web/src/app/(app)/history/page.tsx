@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { FadeRise } from "@/components/shell/fade-rise";
 import { deleteRecord, loadRecords } from "@/features/history/api";
 import { DeleteRecordDialog } from "@/features/history/delete-record-dialog";
 import { HistoryFilterBar } from "@/features/history/history-filters";
@@ -128,7 +129,7 @@ export default function HistoryPage() {
         />
       </div>
 
-      <div className="mt-4">
+      <FadeRise resetKey={search} className="mt-4">
         {error !== null ? (
           <p
             role="alert"
@@ -160,7 +161,7 @@ export default function HistoryPage() {
             }}
           />
         )}
-      </div>
+      </FadeRise>
 
       {recordsQuery.data && page <= lastPage ? (
         <nav aria-label="History pages" className="mt-4 flex items-center gap-3">

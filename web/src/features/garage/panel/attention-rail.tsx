@@ -1,10 +1,17 @@
 "use client";
 
+import { useGSAP } from "@gsap/react";
+import { gsap } from "gsap";
+import { Flip } from "gsap/Flip";
 import Link from "next/link";
+import { useRef } from "react";
 import type { AttentionItemResponse } from "@/lib/api-client";
+import { motionPresets } from "@/lib/motion";
 import { isComponentKey, type ComponentKey } from "../catalog";
 import { displayForStatus } from "../status";
 import { useGarageStore } from "../store";
+
+gsap.registerPlugin(Flip);
 
 type AttentionRailProps = {
   attention: AttentionItemResponse[] | null;
@@ -24,6 +31,42 @@ export function AttentionRail({
   problem,
   onRetry,
 }: AttentionRailProps) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const layout = useRef<Flip.FlipState | null>(null);
+
+  // DESIGN.md "Route change, list changes": Flip reorders the rail (≤ 0.3 s)
+  // when a save or a report moves an entry. The previous layout is remembered
+  // after each render, then compared on the next change. Reduced motion, or a
+  // layout that is not measured yet, just re-renders the new order.
+  useGSAP(
+    () => {
+      const list = listRef.current;
+
+      if (list === null) {
+        return;
+      }
+
+      const mm = gsap.matchMedia();
+
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        if (list.offsetWidth > 0 && layout.current !== null) {
+          Flip.from(layout.current, {
+            duration: motionPresets.interaction.route,
+            ease: motionPresets.ease,
+            absolute: true,
+          });
+        }
+
+        layout.current = Flip.getState(list.children);
+      });
+
+      return () => {
+        layout.current = null;
+      };
+    },
+    { dependencies: [attention], scope: listRef },
+  );
+
   return (
     <aside
       aria-labelledby="attention-heading"
@@ -51,7 +94,7 @@ export function AttentionRail({
       ) : attention.length === 0 ? (
         <p className="mt-2 text-meta text-ink-muted">Nothing needs attention right now.</p>
       ) : (
-        <ul className="mt-3 space-y-1">
+        <ul ref={listRef} className="mt-3 space-y-1">
           {attention.map((item) => {
             if (item.kind === "renewal") {
               return (

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { gsap } from "gsap";
 import { act } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   ComponentHealthResponse,
   HealthResponse,
@@ -127,6 +128,31 @@ const fluids = [
   "Washer fluid",
 ];
 const untracked = ["Seats", "Radio and audio", "Body and glass"];
+
+const nativeMatchMedia = window.matchMedia;
+
+afterEach(() => {
+  window.matchMedia = nativeMatchMedia;
+});
+
+/** Answer both reduced-motion queries consistently, as gsap.matchMedia expects. */
+function stubReducedMotion(reduced: boolean) {
+  window.matchMedia = vi.fn((query: string) => ({
+    matches:
+      query === "(prefers-reduced-motion: reduce)"
+        ? reduced
+        : query === "(prefers-reduced-motion: no-preference)"
+          ? !reduced
+          : false,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+}
 
 beforeEach(() => {
   useGarageStore.setState({ selectedKey: null, hoveredKey: null, mode: "parts" });
@@ -371,5 +397,26 @@ describe("ComponentPanel", () => {
     expect(screen.getByText("No component statuses are available.")).toBeInTheDocument();
     expect(within(panel).queryByRole("list")).not.toBeInTheDocument();
     expect(within(panel).queryByText("Engine (tune-up)")).not.toBeInTheDocument();
+  });
+
+  it("crossfades the panel when the pill switches mode", () => {
+    const { panel } = renderPanel();
+    const content = panel.lastElementChild as Element;
+
+    fireEvent.click(screen.getByRole("radio", { name: "Fluids" }));
+
+    expect(gsap.getTweensOf(content)).not.toHaveLength(0);
+  });
+
+  it("swaps the panel with no crossfade under reduced motion", () => {
+    stubReducedMotion(true);
+
+    const { panel } = renderPanel();
+    const content = panel.lastElementChild as Element;
+
+    fireEvent.click(screen.getByRole("radio", { name: "Fluids" }));
+
+    expect(within(panel).getByRole("button", { name: /Coolant/ })).toBeInTheDocument();
+    expect(gsap.getTweensOf(content)).toHaveLength(0);
   });
 });

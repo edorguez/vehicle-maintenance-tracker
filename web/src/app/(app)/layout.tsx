@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
+import { RouteFade } from "@/components/shell/route-fade";
 import { loadSession } from "@/features/auth/api";
 import type { AuthUserResponse } from "@/lib/api-client";
 
@@ -98,5 +99,9 @@ export default function AuthenticatedLayout({ children }: { children: ReactNode 
     return <div className="min-h-dvh bg-bay text-ink">{children}</div>;
   }
 
-  return <AppShell>{children}</AppShell>;
+  return (
+    <AppShell>
+      <RouteFade>{children}</RouteFade>
+    </AppShell>
+  );
 }

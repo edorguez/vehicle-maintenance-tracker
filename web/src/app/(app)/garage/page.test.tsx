@@ -12,7 +12,15 @@ import type {
   HealthResponse,
   IssueResponse,
 } from "@/lib/api-client";
+import { useServiceSavedStore } from "@/lib/service-saved";
 import GaragePage from "./page";
+
+// globals.css is not loaded in jsdom, so give the document the DESIGN.md tokens
+// that the service-saved colour tween reads with readToken().
+const tokenStyle = document.createElement("style");
+tokenStyle.textContent =
+  ":root{--color-good:#3DDC97;--color-soon:#FFC145;--color-alert:#FF6B6B;--color-unknown:#8696A3;--color-scan:#6FD6F2;}";
+document.head.append(tokenStyle);
 
 // The 3D stage is client-only and needs WebGL, so the page's contract with it
 // is the props it passes: the health it renders and whether this visit enters.
@@ -206,6 +214,7 @@ beforeEach(() => {
   // A test is a fresh browser session unless it says otherwise.
   window.sessionStorage.clear();
   useGarageStore.setState({ selectedKey: null, hoveredKey: null, mode: "parts" });
+  useServiceSavedStore.setState({ signal: null, sequence: 0 });
   loadHealthMock.mockResolvedValue(health);
   loadHistoryMock.mockResolvedValue({ items: [], total: 0 });
   loadCatalogMock.mockResolvedValue(catalog);
@@ -515,5 +524,68 @@ describe("GaragePage", () => {
     unmount();
 
     expect(gsap.getTweensOf(row)).toHaveLength(0);
+  });
+
+  it("keeps the list operable while the entrance is still playing", async () => {
+    const { container } = renderPage();
+    const panel = await screen.findByRole("region", { name: "Components" });
+    const row = await firstRow(container);
+
+    // The entrance tweens are live, yet a click still opens the drawer.
+    expect(gsap.getTweensOf(row)).not.toHaveLength(0);
+    expect(container.querySelector("[data-entrance-scan]")).toHaveClass(
+      "pointer-events-none",
+    );
+
+    const brakes = await within(panel).findByRole("button", { name: /Brakes/ });
+    fireEvent.click(brakes);
+
+    expect(useGarageStore.getState().selectedKey).toBe("brakes");
+    expect(await screen.findByRole("region", { name: "Brakes" })).toBeInTheDocument();
+  });
+
+  it("releases the saved bar colour and cleans the moment up when the route leaves", async () => {
+    loadHealthMock.mockResolvedValueOnce(health).mockResolvedValueOnce(servicedHealth);
+
+    const { container, unmount } = renderPage();
+    const panel = await screen.findByRole("region", { name: "Components" });
+
+    fireEvent.click(await within(panel).findByRole("button", { name: /Tires and wheels/ }));
+
+    const drawer = await screen.findByRole("region", { name: "Tires and wheels" });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Log service" }));
+
+    const form = await screen.findByRole("dialog", { name: "Log service" });
+    fireEvent.change(within(form).getByLabelText("Title"), {
+      target: { value: "Tire replacement" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Save service" }));
+
+    await waitFor(() => {
+      expect(loadHealthMock).toHaveBeenCalledTimes(2);
+    });
+
+    const bar = container.querySelector('[data-component-bar="tires"]') as HTMLElement;
+    const scan = container.querySelector("[data-entrance-scan]") as HTMLElement;
+
+    // While the moment runs it paints the old tone inline...
+    await waitFor(() => {
+      expect(bar.style.backgroundColor).not.toBe("");
+    });
+
+    // ...and releases it at the end, so the semantic class owns the colour
+    // again for a later odometer or interval change.
+    const colourTween = gsap
+      .getTweensOf(bar)
+      .find((tween) => "backgroundColor" in (tween.vars ?? {}));
+
+    expect(colourTween).toBeDefined();
+    colourTween?.progress(1);
+    expect(bar.style.backgroundColor).toBe("");
+
+    unmount();
+
+    expect(gsap.getTweensOf(bar)).toHaveLength(0);
+    expect(gsap.getTweensOf(scan)).toHaveLength(0);
   });
 });

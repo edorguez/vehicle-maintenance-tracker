@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { gsap } from "gsap";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteRecord, loadRecords } from "@/features/history/api";
 import type { ServiceRecordResponse } from "@/lib/api-client";
@@ -133,6 +134,27 @@ describe("HistoryPage", () => {
     });
 
     expect(navigation.replace).toHaveBeenCalledWith("/history?component=tires");
+  });
+
+  it("fades and rises the timeline when the filter or page changes", async () => {
+    const { client, rerender } = renderPage();
+
+    const timeline = await screen.findByRole("region", { name: "Service records" });
+    const wrapper = timeline.parentElement as HTMLElement;
+    const before = gsap.getTweensOf(wrapper)[0];
+
+    // The URL is the list state, so a filter or page change is a new query string.
+    search.value = "category=Repair";
+    rerender(
+      <QueryClientProvider client={client}>
+        <HistoryPage />
+      </QueryClientProvider>,
+    );
+
+    const after = gsap.getTweensOf(wrapper)[0];
+
+    expect(after).toBeDefined();
+    expect(after).not.toBe(before);
   });
 
   it("drops the page number when a filter changes", async () => {

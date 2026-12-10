@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { gsap } from "gsap";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteProblem, reportProblem } from "@/features/garage/drawer/issue-api";
 import { loadHealth } from "@/features/garage/health-api";
 import { loadComponentHistory } from "@/features/garage/history";
@@ -13,9 +14,20 @@ import type {
 } from "@/lib/api-client";
 import GaragePage from "./page";
 
-// three.js is not the subject here; the stage has its own tests.
+// The 3D stage is client-only and needs WebGL, so the page's contract with it
+// is the props it passes: the health it renders and whether this visit enters.
 vi.mock("next/dynamic", () => ({
-  default: () => () => <p data-testid="car-stage">3D car</p>,
+  default:
+    () =>
+    ({ components, entrance }: { components: unknown; entrance: boolean }) => (
+      <p
+        data-testid="car-stage"
+        data-entrance={String(entrance)}
+        data-has-health={String(components !== null)}
+      >
+        3D car
+      </p>
+    ),
 }));
 
 vi.mock("@/features/garage/health-api", () => ({
@@ -145,15 +157,54 @@ function renderPage() {
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
 
-  render(
+  return render(
     <QueryClientProvider client={client}>
       <GaragePage />
     </QueryClientProvider>,
   );
 }
 
+const nativeMatchMedia = window.matchMedia;
+
+afterEach(() => {
+  window.matchMedia = nativeMatchMedia;
+});
+
+/** gsap.matchMedia asks for both queries; answer each one consistently. */
+function stubDecidedMotion(reduced: boolean) {
+  window.matchMedia = vi.fn((query: string) => ({
+    matches:
+      query === "(prefers-reduced-motion: reduce)"
+        ? reduced
+        : query === "(prefers-reduced-motion: no-preference)"
+          ? !reduced
+          : false,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+}
+
+async function firstRow(container: HTMLElement): Promise<Element> {
+  await screen.findByRole("region", { name: "Components" });
+
+  return waitFor(() => {
+    const row = container.querySelector("[data-entrance-row]");
+
+    expect(row).not.toBeNull();
+
+    return row as Element;
+  });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  // A test is a fresh browser session unless it says otherwise.
+  window.sessionStorage.clear();
   useGarageStore.setState({ selectedKey: null, hoveredKey: null, mode: "parts" });
   loadHealthMock.mockResolvedValue(health);
   loadHistoryMock.mockResolvedValue({ items: [], total: 0 });
@@ -390,5 +441,79 @@ describe("GaragePage", () => {
     expect(within(tiresRow).getByText("Good")).toBeInTheDocument();
     expect(within(rail).queryByRole("button", { name: /Tires and wheels/ })).not.toBeInTheDocument();
     expect(within(rail).getByRole("button", { name: /Brakes/ })).toBeInTheDocument();
+  });
+
+  it("staggers the rows and fills the bars on the first visit, and any input skips it", async () => {
+    const { container } = renderPage();
+
+    expect(screen.getByTestId("car-stage")).toHaveAttribute("data-entrance", "true");
+
+    const row = await firstRow(container);
+    const bar = container.querySelector('[data-entrance-bar="x"]') as Element;
+
+    expect(gsap.getTweensOf(row)).not.toHaveLength(0);
+    expect(gsap.getTweensOf(bar)).not.toHaveLength(0);
+
+    // DESIGN.md: skippable by any input, and never blocking it.
+    fireEvent.keyDown(window);
+
+    expect(gsap.getTweensOf(row)).toHaveLength(0);
+    expect(row).toHaveStyle({ opacity: "1" });
+  });
+
+  it("fills the fluid gauges when the panel opens in Fluids mode", async () => {
+    useGarageStore.setState({ mode: "fluids" });
+
+    const { container } = renderPage();
+
+    await screen.findByRole("radio", { name: "Fluids" });
+
+    const gauge = await waitFor(() => {
+      const bar = container.querySelector('[data-entrance-bar="y"]');
+
+      expect(bar).not.toBeNull();
+
+      return bar as Element;
+    });
+
+    expect(gsap.getTweensOf(gauge)).not.toHaveLength(0);
+  });
+
+  it("plays once per session and shows the finished garage on the next visit", async () => {
+    const first = renderPage();
+    const row = await firstRow(first.container);
+
+    expect(gsap.getTweensOf(row)).not.toHaveLength(0);
+
+    first.unmount();
+
+    const second = renderPage();
+
+    expect(screen.getByTestId("car-stage")).toHaveAttribute("data-entrance", "false");
+    expect(gsap.getTweensOf(await firstRow(second.container))).toHaveLength(0);
+  });
+
+  it("skips every transition when reduced motion is requested", async () => {
+    stubDecidedMotion(true);
+
+    const { container } = renderPage();
+
+    expect(screen.getByTestId("car-stage")).toHaveAttribute("data-entrance", "false");
+
+    const row = await firstRow(container);
+
+    expect(gsap.getTweensOf(row)).toHaveLength(0);
+    expect(row).toHaveStyle({ opacity: "1" });
+  });
+
+  it("cancels the entrance tweens when the route leaves the garage", async () => {
+    const { container, unmount } = renderPage();
+    const row = await firstRow(container);
+
+    expect(gsap.getTweensOf(row)).not.toHaveLength(0);
+
+    unmount();
+
+    expect(gsap.getTweensOf(row)).toHaveLength(0);
   });
 });

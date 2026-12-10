@@ -1,14 +1,19 @@
 "use client";
 
+import { useGSAP } from "@gsap/react";
 import { useQuery } from "@tanstack/react-query";
+import { gsap } from "gsap";
 import dynamic from "next/dynamic";
+import { useRef, useState } from "react";
 import { ComponentDrawer } from "@/features/garage/drawer/component-drawer";
+import { takeGarageEntrance } from "@/features/garage/entrance";
 import { loadHealth } from "@/features/garage/health-api";
 import { AttentionRail } from "@/features/garage/panel/attention-rail";
 import { ComponentPanel } from "@/features/garage/panel/component-panel";
 import { ModePill } from "@/features/garage/panel/mode-pill";
 import { displayForStatus } from "@/features/garage/status";
 import { useGarageStore } from "@/features/garage/store";
+import { attachSkipOnInput, motionPresets, prefersReducedMotion } from "@/lib/motion";
 import { queryKeys } from "@/lib/query-keys";
 
 const CarStage = dynamic(() => import("@/features/garage/three/car-stage"), {
@@ -43,8 +48,112 @@ export default function GaragePage() {
     void healthQuery.refetch();
   };
 
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const scanRef = useRef<HTMLDivElement>(null);
+  const [entrance, setEntrance] = useState(false);
+  const playedEntrance = useRef(false);
+
+  // DESIGN.md: the garage entrance plays once per session, and reduced motion
+  // never gets it. useGSAP gives us the layout effect React skips on the server.
+  useGSAP(() => {
+    if (prefersReducedMotion()) {
+      return;
+    }
+
+    if (takeGarageEntrance()) {
+      setEntrance(true);
+    }
+  }, []);
+
+  /**
+   * The DOM half of the entrance: the scan line sweeps the stage while the
+   * panel rows rise and their bars fill. It waits for the first health response
+   * because the rows do not exist before it.
+   */
+  useGSAP(
+    () => {
+      const scene = sceneRef.current;
+      const scanLine = scanRef.current;
+
+      if (!entrance || playedEntrance.current || !scene || !scanLine) {
+        return;
+      }
+
+      const rows = scene.querySelectorAll("[data-entrance-row]");
+
+      if (rows.length === 0) {
+        return;
+      }
+
+      playedEntrance.current = true;
+
+      const mm = gsap.matchMedia();
+
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        const { rows: rowsPreset, bar, sweep } = motionPresets.garage;
+        const timeline = gsap.timeline();
+
+        timeline.from(
+          rows,
+          {
+            opacity: 0,
+            y: 8,
+            duration: rowsPreset.duration,
+            stagger: { amount: rowsPreset.spread },
+            ease: motionPresets.ease,
+          },
+          rowsPreset.delay,
+        );
+
+        // Parts mode fills horizontal bars, Fluids mode vertical gauges, so one
+        // of the two lists is always empty and GSAP must not be given it.
+        const fillBars = (selector: string, axis: "scaleX" | "scaleY", origin: string) => {
+          const bars = scene.querySelectorAll(selector);
+
+          if (bars.length === 0) {
+            return;
+          }
+
+          timeline.from(
+            bars,
+            {
+              [axis]: 0,
+              transformOrigin: origin,
+              duration: bar.duration,
+              ease: motionPresets.ease,
+            },
+            bar.delay,
+          );
+        };
+
+        fillBars('[data-entrance-bar="x"]', "scaleX", "left center");
+        fillBars('[data-entrance-bar="y"]', "scaleY", "center bottom");
+
+        timeline.fromTo(
+          scanLine,
+          { yPercent: -50, autoAlpha: 0 },
+          { autoAlpha: 1, duration: sweep.travel * 0.3, ease: "none" },
+          sweep.delay,
+        );
+        timeline.to(
+          scanLine,
+          { yPercent: 50, autoAlpha: 0, duration: sweep.travel * 0.7, ease: "none" },
+          sweep.delay + sweep.travel * 0.3,
+        );
+
+        let detach = () => {};
+        detach = attachSkipOnInput(() => timeline.progress(1));
+
+        timeline.eventCallback("onComplete", detach);
+
+        return detach;
+      });
+    },
+    { dependencies: [entrance, health], scope: sceneRef },
+  );
+
   return (
-    <div className="space-y-4">
+    <div ref={sceneRef} className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section aria-labelledby="garage-heading" className="min-w-0">
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -64,8 +173,21 @@ export default function GaragePage() {
             onPointerLeave={() => hover(null)}
           >
             <div className="h-full w-full">
-              <CarStage components={health?.components ?? null} />
+              <CarStage components={health?.components ?? null} entrance={entrance} />
             </div>
+
+            {/* The signature scan line from DESIGN.md: the diagnostic sweep. */}
+            <div
+              ref={scanRef}
+              aria-hidden="true"
+              data-entrance-scan
+              className="pointer-events-none absolute inset-0 opacity-0"
+              style={{
+                background:
+                  "linear-gradient(to bottom, transparent 49.9%, var(--color-scan) 50%, transparent 50.1%)",
+              }}
+            />
+
             <p className="sr-only">
               3D car view. The component list has the same information and works
               with a keyboard.

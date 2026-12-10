@@ -1,0 +1,5 @@
+# Force patched transitive versions reported by `pnpm audit`.
+# Both are dev-time only (OpenAPI generation); production dependencies are clean.
+overrides:
+  cross-spawn: 7.1.2
+  js-yaml: 4.3.3

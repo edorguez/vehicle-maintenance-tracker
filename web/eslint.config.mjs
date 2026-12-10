@@ -14,6 +14,26 @@ const eslintConfig = defineConfig([
       "@typescript-eslint/no-explicit-any": "error",
     },
   },
+  {
+    files: ["**/*.{ts,tsx}"],
+    ignores: ["src/lib/api-client.ts"],
+    rules: {
+      // The generated singleton defaults to an absolute URL; importing it
+      // directly would bypass the same-origin /api rewrite.
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/lib/api", "@/lib/api/*", "**/lib/api", "**/lib/api/**"],
+              message:
+                "Import the configured client from '@/lib/api-client' so requests stay same-origin.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   globalIgnores([
     ".next/**",
     "out/**",

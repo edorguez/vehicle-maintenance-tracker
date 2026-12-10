@@ -23,6 +23,7 @@ const WIDTHS = [
 
 const ROUTES = [
   { route: "/login", heading: "Sign in" },
+  { route: "/register", heading: "Create an account" },
   { route: "/garage", heading: "Garage" },
   { route: "/history", heading: "History" },
   { route: "/settings", heading: "Settings" },
@@ -32,6 +33,14 @@ const ROUTES = [
 
 function log(message) {
   process.stdout.write(`${message}\n`);
+}
+
+/** The Identity cookie from a sign-in response, ready for a browser context. */
+function identityCookie(response) {
+  return response.headers
+    .getSetCookie()
+    .map((value) => value.split(";")[0])
+    .find((value) => value.startsWith(".AspNetCore.Identity.Application="));
 }
 
 async function demoCookie() {
@@ -44,16 +53,53 @@ async function demoCookie() {
     throw new Error(`Demo sign-in failed with ${response.status}.`);
   }
 
-  const raw = response.headers
-    .getSetCookie()
-    .map((value) => value.split(";")[0])
-    .find((value) => value.startsWith(".AspNetCore.Identity.Application="));
+  const cookie = identityCookie(response);
 
-  if (!raw) {
+  if (!cookie) {
     throw new Error("Demo sign-in did not return the Identity cookie.");
   }
 
-  return raw;
+  return cookie;
+}
+
+/**
+ * Signs in the same account-free vehicle state the axe audit uses, so
+ * /onboarding can be measured at every width without onboarding a car.
+ */
+async function onboardingCookie() {
+  const email = process.env.AXE_EMAIL ?? "axe-audit@example.com";
+  const password = process.env.AXE_PASSWORD ?? "Axe!2345";
+  const headers = { "X-CSRF": "1" };
+  const registerUrl = new URL("/api/v1/auth/register", BASE_URL).toString();
+  const loginUrl = new URL("/api/v1/auth/login", BASE_URL).toString();
+
+  let response = await fetch(registerUrl, {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ displayName: "Axe Audit", email, password }),
+  });
+
+  if (response.status === 409) {
+    response = await fetch(loginUrl, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      `Could not sign in the onboarding account (${response.status}).`,
+    );
+  }
+
+  const cookie = identityCookie(response);
+
+  if (!cookie) {
+    throw new Error("Onboarding sign-in did not return the Identity cookie.");
+  }
+
+  return cookie;
 }
 
 /** Finds the widest offending elements when the page overflows its viewport. */
@@ -98,6 +144,8 @@ async function main() {
 
   const cookie = await demoCookie();
   const [cookieName, cookieValue] = cookie.split("=");
+  const noCarCookie = await onboardingCookie();
+  const [noCarName, noCarValue] = noCarCookie.split("=");
   const base = new URL(BASE_URL);
   const browser = await chromium.launch({
     channel: process.env.PLAYWRIGHT_CHANNEL ?? "chrome",
@@ -173,6 +221,29 @@ async function main() {
           log(`${String(viewport.width).padStart(4)} ${route.padEnd(12)} pass (${result.clientWidth}px wide)`);
         }
 
+        // The narrow layout changes the table elements' display, which drops
+        // their implicit roles in Chrome and Firefox. The explicit roles must
+        // survive, or a screen-reader user loses the row/header association.
+        if (route === "/paperwork" && viewport.width < 640) {
+          const roles = await page.evaluate(() => ({
+            table: document.querySelectorAll('[role="table"]').length,
+            rows: document.querySelectorAll('[role="row"]').length,
+            rowHeaders: document.querySelectorAll('[role="rowheader"]').length,
+            cells: document.querySelectorAll('[role="cell"]').length,
+          }));
+
+          if (roles.table !== 1 || roles.rows < 1 || roles.rowHeaders < 1 || roles.cells < 5) {
+            failures.push(
+              `${viewport.width}px /paperwork lost table semantics: ${JSON.stringify(roles)}`,
+            );
+            log(`${String(viewport.width).padStart(4)} paperwork    FAIL table semantics`);
+          } else {
+            log(
+              `${String(viewport.width).padStart(4)} paperwork    pass table semantics (${roles.rows} rows, ${roles.cells} cells)`,
+            );
+          }
+        }
+
         await screenshot(page, `${viewport.width}${route.replace("/", "-")}`);
       }
 
@@ -220,6 +291,42 @@ async function main() {
 
       await screenshot(page, `${viewport.width}-log-service`);
       await context.close();
+
+      // /onboarding only exists for an account without a car, so it uses the
+      // same no-car session the axe audit signs in as.
+      const onboardingContext = await browser.newContext({
+        viewport,
+        reducedMotion: "reduce",
+      });
+      await onboardingContext.addCookies([
+        {
+          name: noCarName,
+          value: noCarValue,
+          domain: base.hostname,
+          path: "/",
+        },
+      ]);
+      const onboardingPage = await onboardingContext.newPage();
+      await onboardingPage.goto(new URL("/onboarding", BASE_URL).toString(), {
+        waitUntil: "domcontentloaded",
+      });
+      await onboardingPage
+        .getByRole("heading", { name: "Add your car", level: 1 })
+        .waitFor();
+      const onboarding = await overflowReport(onboardingPage);
+      checks += 1;
+
+      if (onboarding.scrollWidth > onboarding.clientWidth) {
+        failures.push(
+          `${viewport.width}px /onboarding: scrollWidth ${onboarding.scrollWidth} > ${onboarding.clientWidth}`,
+        );
+        log(`${String(viewport.width).padStart(4)} /onboarding  FAIL horizontal scroll`);
+      } else {
+        log(`${String(viewport.width).padStart(4)} /onboarding  pass (${onboarding.clientWidth}px wide)`);
+      }
+
+      await screenshot(onboardingPage, `${viewport.width}-onboarding`);
+      await onboardingContext.close();
     }
   } finally {
     await browser.close();

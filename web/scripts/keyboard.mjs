@@ -99,6 +99,27 @@ async function tabTo(page, wanted, max = 60) {
   );
 }
 
+/** Waits until the focused control's name contains `name` (focus restore). */
+async function waitForFocus(page, name, timeout = 2000) {
+  await page.waitForFunction(
+    (wanted) => {
+      const element = document.activeElement;
+
+      if (!(element instanceof HTMLElement)) {
+        return false;
+      }
+
+      const label = element.getAttribute("aria-label") ?? element.textContent ?? "";
+
+      return label.includes(wanted);
+    },
+    name,
+    { timeout },
+  );
+
+  return activeElement(page);
+}
+
 async function press(page, locator) {
   await locator.focus();
   await page.keyboard.press("Enter");
@@ -189,9 +210,10 @@ async function main() {
     await page
       .locator("#component-drawer-heading")
       .waitFor({ state: "detached" });
+    const drawerRestored = await waitForFocus(page, "Tires and wheels");
     check(
-      (await activeElement(page))?.inDrawer === false,
-      "Escape closes the drawer and leaves it",
+      drawerRestored !== null,
+      "Escape closes the drawer and restores focus to its row",
     );
 
     // Log a service from the drawer, entirely by keyboard.
@@ -219,7 +241,11 @@ async function main() {
     await page
       .locator("#component-drawer-heading")
       .waitFor({ state: "detached" });
-    check(true, "Escape closes the drawer after the save");
+    const drawerRestoredAfterSave = await waitForFocus(page, "Tires and wheels");
+    check(
+      drawerRestoredAfterSave !== null,
+      "Escape closes the drawer after the save and restores focus to its row",
+    );
 
     // /history: find the keyboard record, then delete it again.
     await press(page, page.getByRole("link", { name: "History" }));
@@ -262,8 +288,17 @@ async function main() {
     // /costs.
     await press(page, page.getByRole("link", { name: "Costs" }));
     await page.getByRole("heading", { name: "Costs", level: 1 }).waitFor();
+    // Costs is read-only, so the page-specific proof is its exposed data: both
+    // text-equivalent tables carry a caption the screen reader can name.
+    await page
+      .getByRole("table", { name: "Spending by category, service records only" })
+      .waitFor();
+    await page
+      .getByRole("table", { name: "Spending by month, last 12 months" })
+      .waitFor();
+    check(true, "/costs exposes its category and month tables by name");
     await tabTo(page, "Sign out", 20);
-    check(true, "/costs is reachable and operable by keyboard");
+    check(true, "/costs keeps the app header operable by keyboard");
 
     // /paperwork: Add paperwork dialog traps focus and names each row action.
     await press(page, page.getByRole("link", { name: "Paperwork" }));
@@ -286,9 +321,10 @@ async function main() {
     await keepsFocusInside(page, "inDialog", 10);
     await page.keyboard.press("Escape");
     await paperworkDialog.waitFor({ state: "detached" });
+    const paperworkRestored = await waitForFocus(page, "Add paperwork");
     check(
-      (await activeElement(page))?.inDialog === false,
-      "Escape closes Add paperwork and returns to the page",
+      paperworkRestored !== null,
+      "Escape closes Add paperwork and restores focus to its trigger",
     );
 
     log("PASS reviewer path complete by keyboard.");

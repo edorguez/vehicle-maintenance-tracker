@@ -31,6 +31,11 @@ export type CatalogResponse = {
     items: Array<CatalogComponentResponse>;
 };
 
+export type CategoryTotalResponse = {
+    category: string;
+    total: number | string;
+};
+
 export type ComponentHealthResponse = {
     key: string;
     name: string;
@@ -46,6 +51,14 @@ export type ComponentHealthResponse = {
     isCustomInterval: boolean;
     totalSpent: number | string;
     openIssue: null | IssueResponse;
+};
+
+export type CostStatsResponse = {
+    totalAllTime: number | string;
+    totalLast12Months: number | string;
+    recordCount: number | string;
+    byCategory: Array<CategoryTotalResponse>;
+    byMonth: Array<MonthTotalResponse>;
 };
 
 export type CreateRenewalRequest = {
@@ -115,6 +128,11 @@ export type IssueResponse = {
 export type LoginRequest = {
     email: string;
     password: string;
+};
+
+export type MonthTotalResponse = {
+    month: string;
+    total: number | string;
 };
 
 export type ProblemDetails = {
@@ -250,6 +268,35 @@ export type GetCatalogResponses = {
 };
 
 export type GetCatalogResponse = GetCatalogResponses[keyof GetCatalogResponses];
+
+export type GetCostStatsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/stats/costs';
+};
+
+export type GetCostStatsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type GetCostStatsError = GetCostStatsErrors[keyof GetCostStatsErrors];
+
+export type GetCostStatsResponses = {
+    /**
+     * OK
+     */
+    200: CostStatsResponse;
+};
+
+export type GetCostStatsResponse = GetCostStatsResponses[keyof GetCostStatsResponses];
 
 export type RegisterAccountData = {
     body: RegisterRequest;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useGSAP } from "@gsap/react";
-import { Edges, Grid, OrbitControls } from "@react-three/drei";
+import { Edges, Grid, OrbitControls, type EdgesRef } from "@react-three/drei";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { gsap } from "gsap";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -35,6 +35,9 @@ const FOCUS_SECONDS = 0.7;
  * here to its full size, which reads as the car assembling itself.
  */
 const PART_START_SCALE = 0.55;
+/** Outline opacities: the shell is always outlined; a hovered part brightens. */
+const EDGE_BASE_OPACITY = 0.45;
+const EDGE_HIGHLIGHT_OPACITY = 0.9;
 const NO_KEYS: ReadonlySet<ComponentKey> = new Set();
 
 const partLook: Record<PartEmphasis, { emissiveIntensity: number; opacity: number }> = {
@@ -161,14 +164,67 @@ function PartGeometry({ shape }: { shape: MeshShape }) {
   }
 }
 
+function PartEdges({
+  color,
+  highlighted,
+}: {
+  color: string;
+  /** The body shell keeps its outline; a hovered or selected part grows one. */
+  highlighted: boolean;
+}) {
+  const ref = useRef<EdgesRef>(null);
+  const reducedMotion = usePrefersReducedMotion();
+
+  // DESIGN.md Hover: the outline eases in with the emissive (0.15 s).
+  useGSAP(
+    () => {
+      const material = ref.current?.material;
+
+      if (!material) {
+        return;
+      }
+
+      const target = highlighted ? EDGE_HIGHLIGHT_OPACITY : EDGE_BASE_OPACITY;
+
+      if (reducedMotion) {
+        material.opacity = target;
+        return;
+      }
+
+      gsap.to(material, {
+        opacity: target,
+        duration: motionPresets.interaction.hover,
+        ease: "power1.out",
+        overwrite: true,
+      });
+    },
+    { dependencies: [highlighted, reducedMotion] },
+  );
+
+  return (
+    <Edges
+      ref={ref}
+      color={color}
+      opacity={EDGE_BASE_OPACITY}
+      transparent
+      scale={1.002}
+      threshold={15}
+    />
+  );
+}
+
 function PartMeshView({
   mesh,
   material,
   edgeColor,
+  showEdges,
+  highlighted,
 }: {
   mesh: PartMesh;
   material: THREE.Material;
   edgeColor: string;
+  showEdges: boolean;
+  highlighted: boolean;
 }) {
   return (
     <mesh
@@ -177,9 +233,7 @@ function PartMeshView({
       material={material}
     >
       <PartGeometry shape={mesh.shape} />
-      {mesh.shell ? (
-        <Edges color={edgeColor} opacity={0.45} transparent scale={1.002} threshold={15} />
-      ) : null}
+      {showEdges ? <PartEdges color={edgeColor} highlighted={highlighted} /> : null}
     </mesh>
   );
 }
@@ -689,6 +743,8 @@ export function CarScene({ components, entrance, savedChanges }: CarSceneProps) 
                   mesh={mesh}
                   material={material}
                   edgeColor={readToken("scan")}
+                  showEdges={mesh.shell === true || isHighlighted}
+                  highlighted={isHighlighted}
                 />
               ))}
             </group>

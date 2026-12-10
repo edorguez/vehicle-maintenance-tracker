@@ -33,8 +33,8 @@ public sealed class ServiceRecordReadTests(AuthDatabaseFixture database)
         Assert.Equal(
             new HashSet<string>(["tires", "brakes"], StringComparer.Ordinal),
             record.ComponentKeys.ToHashSet(StringComparer.Ordinal));
-        Assert.Equal(created.CreatedAt, record.CreatedAt);
-        Assert.Equal(created.UpdatedAt, record.UpdatedAt);
+        Timestamps.AssertEqual(created.CreatedAt, record.CreatedAt);
+        Timestamps.AssertEqual(created.UpdatedAt, record.UpdatedAt);
     }
 
     [Fact]

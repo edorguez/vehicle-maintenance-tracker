@@ -156,7 +156,7 @@ public sealed class VehicleCrudTests(AuthDatabaseFixture database)
         Assert.Equal("2HGFE2F59NH123456", vehicle.Vin);
         Assert.Equal("Updated notes", vehicle.Notes);
         Assert.Equal(original.CurrentMileage, vehicle.CurrentMileage);
-        Assert.Equal(original.CreatedAt, vehicle.CreatedAt);
+        Timestamps.AssertEqual(original.CreatedAt, vehicle.CreatedAt);
         Assert.True(vehicle.UpdatedAt >= original.UpdatedAt);
 
         // Re-read so a missing SaveChanges cannot hide behind the tracked response.

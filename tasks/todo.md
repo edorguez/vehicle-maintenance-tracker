@@ -274,6 +274,8 @@ Timeline with filters, edit and delete.
 - [x] No N+1 queries
 - [x] Summary counts and attention ordering match `docs/domain.md`
 
+**Review fixes:** credential limits are keyed by the account email (with a process-wide auth budget) instead of a spoofable forwarded address, 429s carry `Retry-After`, sign-out reports a failed logout instead of redirecting with the cookie still valid, whitespace-only display names are rejected, and concurrent issue reports take a per-component advisory lock so only one open issue can be created.
+
 **Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`; inspect SQL log; regenerate client
 **Dependencies:** 11, 13
 **Files likely touched:** `Application/Health`, `Domain/Issues`, migration, endpoints, tests

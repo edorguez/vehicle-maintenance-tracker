@@ -430,6 +430,8 @@ Outline draw, headline reveal and transition into the garage.
 **Files likely touched:** `features/auth/*`, `web/src/lib/motion.ts`
 **Scope:** M · **Model:** `opencode-go/kimi-k3.1-pro`
 
+**Review fixes:** the entrance now runs on the pinned GSAP/`useGSAP` stack with `matchMedia`, holds its first frame in prerendered CSS so a hard load cannot paint the finished scene and rewind it, the garage uses the shared reduced-motion hook, and the tests cover the disabled-during-sweep contract, failure-path re-enabling and cancellation both on route change and mid-handover.
+
 ## [ ] Task 26: Garage entrance and diagnostic sweep
 
 Materialize car, color components in sequence, stagger rows.

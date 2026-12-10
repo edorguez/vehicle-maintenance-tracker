@@ -110,7 +110,6 @@ function IntervalRow({ component, defaults }: IntervalRowProps) {
   const [months, setMonths] = useState(customValue(component, "months"));
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [saved, setSaved] = useState(false);
 
   const milesValue = toDimension(miles);
   const monthsValue = toDimension(months);
@@ -119,7 +118,6 @@ function IntervalRow({ component, defaults }: IntervalRowProps) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setProblem(null);
-    setSaved(false);
     setPending(true);
 
     const result = await saveInterval(component.key, milesValue, monthsValue);
@@ -132,14 +130,13 @@ function IntervalRow({ component, defaults }: IntervalRowProps) {
 
     // The reply is the recalculated component: patch it now so the status
     // changes in this tick, then refetch so the summary and attention list on
-    // /garage follow the same truth.
+    // /garage follow the same truth. The row remounts from the new interval,
+    // which is itself the visible acknowledgement of the save.
     applyComponent(queryClient, result.component);
-    setSaved(true);
   }
 
   async function handleReset() {
     setProblem(null);
-    setSaved(false);
     setPending(true);
 
     const result = await resetInterval(component.key);
@@ -151,8 +148,8 @@ function IntervalRow({ component, defaults }: IntervalRowProps) {
     }
 
     // The 204 carries no body; health is calculated on read, so refetch it.
+    // The remounted row shows the restored catalog default.
     void queryClient.invalidateQueries({ queryKey: queryKeys.health });
-    setSaved(true);
   }
 
   return (
@@ -190,10 +187,7 @@ function IntervalRow({ component, defaults }: IntervalRowProps) {
             max={200_000}
             value={miles}
             placeholder={placeholder(component.intervalMiles, "miles")}
-            onChange={(event) => {
-              setMiles(event.target.value);
-              setSaved(false);
-            }}
+            onChange={(event) => setMiles(event.target.value)}
             aria-invalid={problem ? true : undefined}
             aria-describedby={problem ? errorId : undefined}
             className="w-28 rounded-control border border-line bg-panel px-2 py-1 font-mono text-meta text-ink placeholder:text-ink-muted aria-[invalid=true]:border-alert"
@@ -212,10 +206,7 @@ function IntervalRow({ component, defaults }: IntervalRowProps) {
             max={120}
             value={months}
             placeholder={placeholder(component.intervalMonths, "months")}
-            onChange={(event) => {
-              setMonths(event.target.value);
-              setSaved(false);
-            }}
+            onChange={(event) => setMonths(event.target.value)}
             aria-invalid={problem ? true : undefined}
             aria-describedby={problem ? errorId : undefined}
             className="w-24 rounded-control border border-line bg-panel px-2 py-1 font-mono text-meta text-ink placeholder:text-ink-muted aria-[invalid=true]:border-alert"
@@ -246,10 +237,6 @@ function IntervalRow({ component, defaults }: IntervalRowProps) {
       {problem ? (
         <p id={errorId} role="alert" className="mt-1 text-label text-alert">
           {problem}
-        </p>
-      ) : saved ? (
-        <p role="status" className="mt-1 text-label text-good">
-          Interval saved.
         </p>
       ) : null}
     </form>

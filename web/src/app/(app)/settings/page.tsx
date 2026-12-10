@@ -37,39 +37,55 @@ export default function SettingsPage() {
           aria-labelledby="car-details-heading"
           className="rounded-panel border border-line bg-panel p-4"
         >
-          {vehicle?.status === "found" ? (
-            <VehicleDetailsForm vehicle={vehicle.vehicle} />
-          ) : vehicleQuery.isPending ? (
-            <p role="status" className="text-meta text-ink-muted">
-              Loading car details…
-            </p>
-          ) : (
-            <div role="alert" className="rounded-control border border-alert/60 bg-alert/10 p-3">
-              <p className="text-meta text-alert">
-                The car details could not be loaded. Add your car or try again.
+          <h2 id="car-details-heading" className="font-display text-title">
+            Car details
+          </h2>
+
+          <div className="mt-3">
+            {vehicle?.status === "found" ? (
+              <VehicleDetailsForm vehicle={vehicle.vehicle} />
+            ) : vehicleQuery.isPending ? (
+              <p role="status" className="text-meta text-ink-muted">
+                Loading car details…
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  void vehicleQuery.refetch();
-                }}
-                className="mt-2 rounded-control border border-line px-3 py-1.5 text-meta text-ink"
-              >
-                Try again
-              </button>
-            </div>
-          )}
+            ) : (
+              <div role="alert" className="rounded-control border border-alert/60 bg-alert/10 p-3">
+                <p className="text-meta text-alert">
+                  The car details could not be loaded. Add your car or try again.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void vehicleQuery.refetch();
+                  }}
+                  className="mt-2 rounded-control border border-line px-3 py-1.5 text-meta text-ink"
+                >
+                  Try again
+                </button>
+              </div>
+            )}
+          </div>
         </section>
 
         <section
           aria-labelledby="odometer-heading"
           className="rounded-panel border border-line bg-panel p-4"
         >
-          {vehicle?.status === "found" ? (
-            <OdometerForm currentMileage={Number(vehicle.vehicle.currentMileage)} />
-          ) : (
-            <p className="text-meta text-ink-muted">Odometer unavailable.</p>
-          )}
+          <h2 id="odometer-heading" className="font-display text-title">
+            Odometer
+          </h2>
+
+          <div className="mt-3">
+            {vehicleQuery.isPending ? (
+              <p role="status" className="text-meta text-ink-muted">
+                Loading odometer…
+              </p>
+            ) : vehicle?.status === "found" ? (
+              <OdometerForm currentMileage={Number(vehicle.vehicle.currentMileage)} />
+            ) : (
+              <p className="text-meta text-ink-muted">Odometer unavailable.</p>
+            )}
+          </div>
         </section>
       </div>
 

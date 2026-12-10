@@ -76,10 +76,6 @@ export function VehicleDetailsForm({ vehicle }: VehicleDetailsFormProps) {
       className="space-y-3"
       noValidate
     >
-      <h2 id="car-details-heading" className="font-display text-title">
-        Car details
-      </h2>
-
       {problem !== null && Object.keys(fieldErrors).length === 0 ? (
         <FormProblem>{problem}</FormProblem>
       ) : null}

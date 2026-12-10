@@ -272,6 +272,38 @@ describe("SettingsPage", () => {
     expect(updateOdometerMock).toHaveBeenCalledWith(45_000);
   });
 
+  it("refuses to save an empty odometer instead of sending zero", async () => {
+    renderPage();
+
+    const odometer = await screen.findByLabelText("Odometer (mi)");
+    fireEvent.change(odometer, { target: { value: "" } });
+
+    const save = screen.getByRole("button", { name: "Save odometer" });
+    expect(save).toBeDisabled();
+
+    // Pressing Enter in the empty field must not fall through to Number("") = 0.
+    fireEvent.submit(odometer.closest("form") as HTMLFormElement);
+
+    expect(updateOdometerMock).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter the odometer reading in whole miles.",
+    );
+  });
+
+  it("keeps both sections headed while the car is still loading", async () => {
+    loadVehicleMock.mockReturnValue(new Promise(() => {}));
+
+    renderPage();
+
+    expect(await screen.findByText("Loading odometer…")).toBeInTheDocument();
+    expect(screen.queryByText("Odometer unavailable.")).not.toBeInTheDocument();
+
+    // The region labels must resolve in the pending branch too.
+    expect(screen.getByRole("region", { name: "Odometer" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Car details" })).toBeInTheDocument();
+    expect(screen.getByText("Loading car details…")).toBeInTheDocument();
+  });
+
   it("saves the car details and its notes", async () => {
     renderPage();
 

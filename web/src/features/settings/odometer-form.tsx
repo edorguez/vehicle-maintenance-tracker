@@ -22,13 +22,23 @@ export function OdometerForm({ currentMileage }: OdometerFormProps) {
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
 
+  // The field is a number input, but an empty value parses to 0 and would save
+  // a reading the user never typed. Only a whole number can be submitted.
+  const parsed = mileage.trim() === "" ? Number.NaN : Number(mileage);
+  const canSave = Number.isInteger(parsed);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPending(true);
     setError(null);
     setSaved(false);
 
-    const result = await updateOdometer(Number(mileage));
+    if (!canSave) {
+      setError("Enter the odometer reading in whole miles.");
+      return;
+    }
+
+    setPending(true);
+    const result = await updateOdometer(parsed);
     setPending(false);
 
     if (!result.ok) {
@@ -54,9 +64,6 @@ export function OdometerForm({ currentMileage }: OdometerFormProps) {
       className="space-y-2"
       noValidate
     >
-      <h2 id="odometer-heading" className="font-display text-title">
-        Odometer
-      </h2>
       <p className="text-meta text-ink-muted">
         Current reading{" "}
         <span className="font-mono tabular-nums">{formatMileage(currentMileage)} mi</span>.
@@ -76,7 +83,10 @@ export function OdometerForm({ currentMileage }: OdometerFormProps) {
             min={0}
             max={2_000_000}
             value={mileage}
-            onChange={(event) => setMileage(event.target.value)}
+            onChange={(event) => {
+              setMileage(event.target.value);
+              setError(null);
+            }}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "settings-odometer-error" : undefined}
             className="w-32 rounded-control border border-line bg-bay px-2 py-1 font-mono text-meta text-ink aria-[invalid=true]:border-alert"
@@ -84,7 +94,7 @@ export function OdometerForm({ currentMileage }: OdometerFormProps) {
         </div>
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || !canSave}
           className="rounded-control bg-scan px-3 py-1.5 text-label font-semibold text-bay disabled:opacity-60"
         >
           Save odometer

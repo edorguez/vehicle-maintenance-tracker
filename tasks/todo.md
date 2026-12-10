@@ -194,15 +194,17 @@ Component catalog, ServiceInterval and HealthCalculator. Pure domain.
 **Files likely touched:** `Domain/Components/*`, Domain tests, `Api/Endpoints/CatalogEndpoints.cs`
 **Scope:** M · **Model:** `opencode-go/glm-5.3`
 
-## [ ] Task 12: Create and list service records API
+## [x] Task 12: Create and list service records API
 
 ServiceRecord aggregate with components, pagination, filters, deterministic ordering and odometer raising.
 
 **Acceptance criteria:**
-- [ ] Zero components is valid
-- [ ] Higher mileage raises the odometer
-- [ ] Filters, pagination and ownership are tested
-- [ ] Filter validation and date inclusivity match `docs/api.md`
+- [x] Zero components is valid
+- [x] Higher mileage raises the odometer
+- [x] Filters, pagination and ownership are tested
+- [x] Filter validation and date inclusivity match `docs/api.md`
+
+**Review fixes:** bounded paging offsets, race-safe odometer raising under concurrent creates, and deterministic component-key order.
 
 **Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`; regenerate client
 **Dependencies:** 11

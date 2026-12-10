@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateVehicleData, CreateVehicleErrors, CreateVehicleResponses, DemoSignInData, DemoSignInErrors, DemoSignInResponses, GetCatalogData, GetCatalogErrors, GetCatalogResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetStatusData, GetStatusResponses, GetVehicleData, GetVehicleErrors, GetVehicleResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, UpdateOdometerData, UpdateOdometerErrors, UpdateOdometerResponses, UpdateVehicleData, UpdateVehicleErrors, UpdateVehicleResponses } from './types.gen';
+import type { CreateServiceRecordData, CreateServiceRecordErrors, CreateServiceRecordResponses, CreateVehicleData, CreateVehicleErrors, CreateVehicleResponses, DemoSignInData, DemoSignInErrors, DemoSignInResponses, GetCatalogData, GetCatalogErrors, GetCatalogResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetStatusData, GetStatusResponses, GetVehicleData, GetVehicleErrors, GetVehicleResponses, ListServiceRecordsData, ListServiceRecordsErrors, ListServiceRecordsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, UpdateOdometerData, UpdateOdometerErrors, UpdateOdometerResponses, UpdateVehicleData, UpdateVehicleErrors, UpdateVehicleResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -103,6 +103,23 @@ export const updateVehicle = <ThrowOnError extends boolean = false>(options: Opt
  */
 export const updateOdometer = <ThrowOnError extends boolean = false>(options: Options<UpdateOdometerData, ThrowOnError>): RequestResult<UpdateOdometerResponses, UpdateOdometerErrors, ThrowOnError> => (options.client ?? client).put<UpdateOdometerResponses, UpdateOdometerErrors, ThrowOnError>({
     url: '/api/v1/vehicle/odometer',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List the signed-in account's service records
+ */
+export const listServiceRecords = <ThrowOnError extends boolean = false>(options?: Options<ListServiceRecordsData, ThrowOnError>): RequestResult<ListServiceRecordsResponses, ListServiceRecordsErrors, ThrowOnError> => (options?.client ?? client).get<ListServiceRecordsResponses, ListServiceRecordsErrors, ThrowOnError>({ url: '/api/v1/service-records', ...options });
+
+/**
+ * Log a service record for the signed-in account's car
+ */
+export const createServiceRecord = <ThrowOnError extends boolean = false>(options: Options<CreateServiceRecordData, ThrowOnError>): RequestResult<CreateServiceRecordResponses, CreateServiceRecordErrors, ThrowOnError> => (options.client ?? client).post<CreateServiceRecordResponses, CreateServiceRecordErrors, ThrowOnError>({
+    url: '/api/v1/service-records',
     ...options,
     headers: {
         'Content-Type': 'application/json',

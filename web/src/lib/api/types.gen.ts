@@ -238,6 +238,10 @@ export type RegisterAccountErrors = {
      * Conflict
      */
     409: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
 };
 
 export type RegisterAccountError = RegisterAccountErrors[keyof RegisterAccountErrors];
@@ -267,6 +271,10 @@ export type LoginErrors = {
      * Unauthorized
      */
     401: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
 };
 
 export type LoginError = LoginErrors[keyof LoginErrors];
@@ -292,6 +300,10 @@ export type DemoSignInErrors = {
      * Not Found
      */
     404: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
 };
 
 export type DemoSignInError = DemoSignInErrors[keyof DemoSignInErrors];

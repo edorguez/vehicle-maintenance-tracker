@@ -127,6 +127,25 @@ public sealed class ServiceRecordListTests(AuthDatabaseFixture database)
     }
 
     [Fact]
+    public async Task List_WithAHugePage_ReturnsAnEmptyPageInsteadOfFailing()
+    {
+        using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+        await ServiceRecordTestClient.RegisterWithVehicleAsync(client, "record-huge-page");
+        await CreateAsync(client);
+
+        using var response = await ServiceRecordTestClient.ListAsync(
+            client, $"page={int.MaxValue}&pageSize=100");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var page = await ServiceRecordTestClient.ReadPageAsync(response);
+        Assert.Empty(page.Items);
+        Assert.Equal(1, page.Total);
+        Assert.Equal(int.MaxValue, page.Page);
+    }
+
+    [Fact]
     public async Task List_ReturnsAnEmptyPageWhenThereAreNoRecords()
     {
         using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);

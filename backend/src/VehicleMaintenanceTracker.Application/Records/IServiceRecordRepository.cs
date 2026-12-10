@@ -8,13 +8,16 @@ namespace VehicleMaintenanceTracker.Application.Records;
 /// </summary>
 public interface IServiceRecordRepository
 {
-    void Add(ServiceRecord record);
-
     /// <summary>
-    /// Saves the new record together with any odometer change on the tracked
-    /// vehicle, so the two rows commit or roll back as one.
+    /// Inserts the record and raises the vehicle odometer in one transaction.
+    /// The database applies GREATEST(current, record mileage), so concurrent
+    /// creates can never lower the odometer.
     /// </summary>
-    Task SaveChangesAsync(CancellationToken cancellationToken);
+    Task AddAndRaiseOdometerAsync(
+        ServiceRecord record,
+        Guid vehicleId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken);
 
     Task<ServiceRecordPage> ListForVehicleAsync(
         Guid vehicleId,

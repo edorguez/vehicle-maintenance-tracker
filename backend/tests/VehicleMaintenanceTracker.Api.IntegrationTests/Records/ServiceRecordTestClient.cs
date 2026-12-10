@@ -10,12 +10,14 @@ internal static class ServiceRecordTestClient
     public const string Path = "/api/v1/service-records";
 
     /// <summary>Registers a fresh account and onboards a car, as US-1/US-2 require.</summary>
-    public static async Task RegisterWithVehicleAsync(HttpClient client, string prefix)
+    public static async Task<VehicleDto> RegisterWithVehicleAsync(HttpClient client, string prefix)
     {
         await VehicleTestClient.RegisterAsync(client, prefix);
 
         using var response = await VehicleTestClient.CreateAsync(client, VehicleTestClient.Body());
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        return await VehicleTestClient.ReadVehicleAsync(response);
     }
 
     public static GameObject Body(params (string Key, object? Value)[] overrides)

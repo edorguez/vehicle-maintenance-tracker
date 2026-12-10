@@ -4,8 +4,8 @@ using VehicleMaintenanceTracker.Domain.Records;
 namespace VehicleMaintenanceTracker.Application.Records;
 
 /// <summary>
-/// Creates a record under the signed-in account's vehicle and raises the
-/// odometer when the record mileage is higher (docs/domain.md).
+/// Creates a record under the signed-in account's vehicle. Raising the odometer
+/// is a database-side GREATEST so concurrent creates cannot lower it.
 /// </summary>
 public sealed class CreateServiceRecord(
     IVehicleRepository vehicles,
@@ -42,9 +42,11 @@ public sealed class CreateServiceRecord(
             return ServiceRecordWriteResult.Invalid(exception.Errors);
         }
 
-        vehicle.RaiseOdometer(record.Mileage, now);
-        records.Add(record);
-        await records.SaveChangesAsync(cancellationToken);
+        await records.AddAndRaiseOdometerAsync(
+            record,
+            vehicle.Id,
+            now,
+            cancellationToken);
 
         return ServiceRecordWriteResult.Success(record);
     }

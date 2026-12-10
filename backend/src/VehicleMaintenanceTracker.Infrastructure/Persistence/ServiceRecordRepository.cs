@@ -7,10 +7,40 @@ namespace VehicleMaintenanceTracker.Infrastructure.Persistence;
 public sealed class ServiceRecordRepository(VehicleMaintenanceTrackerDbContext context)
     : IServiceRecordRepository
 {
-    public void Add(ServiceRecord record) => context.ServiceRecords.Add(record);
+    public async Task AddAndRaiseOdometerAsync(
+        ServiceRecord record,
+        Guid vehicleId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        // The insert and the odometer update commit together, so a record can
+        // never exist without its reading being reflected on the vehicle.
+        await using var transaction = await context.Database.BeginTransactionAsync(
+            cancellationToken);
 
-    public Task SaveChangesAsync(CancellationToken cancellationToken) =>
-        context.SaveChangesAsync(cancellationToken);
+        context.ServiceRecords.Add(record);
+        await context.SaveChangesAsync(cancellationToken);
+
+        // A database-side maximum is race-safe: two creates that read the same
+        // odometer cannot make the later save lower it.
+        await context.Vehicles
+            .Where(vehicle => vehicle.Id == vehicleId)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(
+                        vehicle => vehicle.CurrentMileage,
+                        vehicle => vehicle.CurrentMileage >= record.Mileage
+                            ? vehicle.CurrentMileage
+                            : record.Mileage)
+                    .SetProperty(
+                        vehicle => vehicle.UpdatedAt,
+                        vehicle => vehicle.CurrentMileage >= record.Mileage
+                            ? vehicle.UpdatedAt
+                            : now),
+                cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+    }
 
     public async Task<ServiceRecordPage> ListForVehicleAsync(
         Guid vehicleId,
@@ -44,12 +74,21 @@ public sealed class ServiceRecordRepository(VehicleMaintenanceTrackerDbContext c
 
         var total = await query.CountAsync(cancellationToken);
 
+        // Compute in long and skip the paged query entirely once past the end,
+        // so a huge page request cannot overflow into a negative offset.
+        var offset = ((long)filter.Page - 1) * filter.PageSize;
+
+        if (offset >= total)
+        {
+            return new ServiceRecordPage([], filter.Page, filter.PageSize, total);
+        }
+
         var items = await query
             .OrderByDescending(record => record.PerformedOn)
             .ThenByDescending(record => record.Mileage)
             .ThenByDescending(record => record.CreatedAt)
             .ThenByDescending(record => record.Id)
-            .Skip((filter.Page - 1) * filter.PageSize)
+            .Skip((int)offset)
             .Take(filter.PageSize)
             .Include(record => record.Components)
             .ToListAsync(cancellationToken);

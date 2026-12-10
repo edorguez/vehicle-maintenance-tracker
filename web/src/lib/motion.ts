@@ -20,7 +20,42 @@ export const motionPresets = {
     field: { duration: 0.24, delay: 0.16, stagger: 0.07 },
     ignition: { duration: 0.6 },
   },
+  /** DESIGN.md "Garage first load": materialize, then the diagnostic sweep.
+   *  The whole entrance must finish inside 2 s (motion.test.ts holds the budget). */
+  garage: {
+    /** Each part pops into place; `spread` is the whole front-to-back stagger. */
+    materialize: { spread: 0.45, part: 0.5 },
+    /** The sweep front crosses the car after the parts are in place. */
+    sweep: { delay: 0.95, travel: 0.7 },
+    /** Panel rows rise while the sweep runs; `spread` is shared by every row. */
+    rows: { delay: 0.45, duration: 0.32, spread: 0.5 },
+    /** Life bars and tank gauges then fill to their value. */
+    bar: { delay: 0.6, duration: 0.55 },
+    /** The only other loop DESIGN.md allows besides the idle rotation. */
+    pulse: { period: 2.4, min: 0.35, max: 0.85 },
+  },
 } as const;
+
+/** DESIGN.md: input is never blocked, and any of these skips the entrance. */
+const SKIP_INPUT_EVENTS = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
+
+/**
+ * Fast-forwards an entrance on the first sign of input. Returns the detach
+ * function so the listeners live exactly as long as the animation does.
+ */
+export function attachSkipOnInput(skip: () => void): () => void {
+  const handle = () => skip();
+
+  for (const type of SKIP_INPUT_EVENTS) {
+    window.addEventListener(type, handle, { passive: true });
+  }
+
+  return () => {
+    for (const type of SKIP_INPUT_EVENTS) {
+      window.removeEventListener(type, handle);
+    }
+  };
+}
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 

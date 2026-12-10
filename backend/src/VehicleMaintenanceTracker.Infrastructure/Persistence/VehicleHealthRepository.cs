@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using VehicleMaintenanceTracker.Application.Health;
 using VehicleMaintenanceTracker.Domain.Issues;
+using VehicleMaintenanceTracker.Domain.Vehicles;
 
 namespace VehicleMaintenanceTracker.Infrastructure.Persistence;
 
@@ -42,7 +43,12 @@ public sealed class VehicleHealthRepository(VehicleMaintenanceTrackerDbContext c
             .Where(issue => issue.VehicleId == vehicle.Id)
             .ToListAsync(cancellationToken);
 
-        return new HealthSource(vehicle, services, issues);
+        var intervalOverrides = await context.IntervalOverrides
+            .AsNoTracking()
+            .Where(interval => interval.VehicleId == vehicle.Id)
+            .ToListAsync(cancellationToken);
+
+        return new HealthSource(vehicle, services, issues, intervalOverrides);
     }
 
     public Task<ComponentIssue?> FindIssueForOwnerAsync(
@@ -53,6 +59,15 @@ public sealed class VehicleHealthRepository(VehicleMaintenanceTrackerDbContext c
          join vehicle in context.Vehicles on issue.VehicleId equals vehicle.Id
          where issue.Id == issueId && vehicle.OwnerId == ownerId
          select issue)
+        .SingleOrDefaultAsync(cancellationToken);
+
+    public Task<IntervalOverride?> FindIntervalOverrideAsync(
+        Guid vehicleId,
+        string componentKey,
+        CancellationToken cancellationToken) =>
+        (from interval in context.IntervalOverrides
+         where interval.VehicleId == vehicleId && interval.ComponentKey == componentKey
+         select interval)
         .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<IIssueReportLock> LockIssueReportingAsync(
@@ -84,6 +99,10 @@ public sealed class VehicleHealthRepository(VehicleMaintenanceTrackerDbContext c
     public void Add(ComponentIssue issue) => context.ComponentIssues.Add(issue);
 
     public void Remove(ComponentIssue issue) => context.ComponentIssues.Remove(issue);
+
+    public void Add(IntervalOverride interval) => context.IntervalOverrides.Add(interval);
+
+    public void Remove(IntervalOverride interval) => context.IntervalOverrides.Remove(interval);
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) =>
         context.SaveChangesAsync(cancellationToken);

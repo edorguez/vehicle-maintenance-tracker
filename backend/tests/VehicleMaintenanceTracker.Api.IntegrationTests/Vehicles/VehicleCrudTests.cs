@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
 using VehicleMaintenanceTracker.Api.IntegrationTests.Auth;
+using VehicleMaintenanceTracker.Api.IntegrationTests.Records;
 
 namespace VehicleMaintenanceTracker.Api.IntegrationTests.Vehicles;
 
@@ -343,6 +344,58 @@ public sealed class VehicleCrudTests(AuthDatabaseFixture database)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var vehicle = await VehicleTestClient.ReadVehicleAsync(response);
         Assert.Equal(51_000, vehicle.CurrentMileage);
+    }
+
+    [Fact]
+    public async Task UpdateOdometer_BelowTheHighestRecordMileage_ReturnsValidationProblemForMileage()
+    {
+        using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+        await VehicleTestClient.RegisterAsync(client, "odometer-floor");
+        using var created = await VehicleTestClient.CreateAsync(client, VehicleTestClient.Body());
+        await ServiceRecordTestClient.CreateAndReadAsync(
+            client,
+            ("mileage", 46_200),
+            ("performedOn", DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(-1)),
+            ("componentKeys", new[] { "tires" }));
+
+        using var response = await VehicleTestClient.UpdateOdometerAsync(
+            client, new GameObject { ["mileage"] = 46_199 });
+
+        await AssertValidationErrorAsync(response, "mileage");
+        Assert.Contains(
+            "46,200",
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken),
+            StringComparison.Ordinal);
+
+        using var get = await VehicleTestClient.GetAsync(client);
+        var vehicle = await VehicleTestClient.ReadVehicleAsync(get);
+        Assert.Equal(52_300, vehicle.CurrentMileage);
+    }
+
+    [Theory]
+    [InlineData(46_200)]
+    [InlineData(50_000)]
+    public async Task UpdateOdometer_AtOrAboveTheHighestRecordMileage_IsAccepted(int mileage)
+    {
+        using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+        await VehicleTestClient.RegisterAsync(client, "odometer-floor-ok");
+        await VehicleTestClient.CreateAsync(client, VehicleTestClient.Body());
+        await ServiceRecordTestClient.CreateAndReadAsync(
+            client,
+            ("mileage", 46_200),
+            ("performedOn", DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(-1)),
+            ("componentKeys", new[] { "tires" }));
+
+        using var response = await VehicleTestClient.UpdateOdometerAsync(
+            client, new GameObject { ["mileage"] = mileage });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var vehicle = await VehicleTestClient.ReadVehicleAsync(response);
+        Assert.Equal(mileage, vehicle.CurrentMileage);
     }
 
     [Fact]

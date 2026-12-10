@@ -210,7 +210,7 @@ public sealed class VehicleTests
         var vehicle = CreateValid();
         var correctedAt = Now.AddHours(1);
 
-        vehicle.UpdateMileage(51_000, correctedAt);
+        vehicle.UpdateMileage(51_000, highestRecordMileage: null, correctedAt);
 
         Assert.Equal(51_000, vehicle.CurrentMileage);
         Assert.Equal(correctedAt, vehicle.UpdatedAt);
@@ -225,7 +225,34 @@ public sealed class VehicleTests
     {
         var vehicle = CreateValid();
 
-        vehicle.UpdateMileage(mileage, Now.AddHours(1));
+        vehicle.UpdateMileage(mileage, highestRecordMileage: null, Now.AddHours(1));
+
+        Assert.Equal(mileage, vehicle.CurrentMileage);
+    }
+
+    [Fact]
+    public void UpdateMileage_BelowTheHighestRecordMileage_IsRejectedAndKeepsTheReading()
+    {
+        // docs/domain.md: a manual correction may lower the odometer, but not
+        // below the highest mileage already recorded on a service record.
+        var vehicle = CreateValid();
+
+        var exception = Assert.Throws<VehicleValidationException>(
+            () => vehicle.UpdateMileage(45_000, highestRecordMileage: 46_200, Now.AddHours(1)));
+
+        Assert.Contains("mileage", exception.Errors.Keys, StringComparer.Ordinal);
+        Assert.Equal(52_300, vehicle.CurrentMileage);
+        Assert.Equal(Now, vehicle.UpdatedAt);
+    }
+
+    [Theory]
+    [InlineData(46_200)]
+    [InlineData(50_000)]
+    public void UpdateMileage_AtOrAboveTheHighestRecordMileage_IsAccepted(int mileage)
+    {
+        var vehicle = CreateValid();
+
+        vehicle.UpdateMileage(mileage, highestRecordMileage: 46_200, Now.AddHours(1));
 
         Assert.Equal(mileage, vehicle.CurrentMileage);
     }
@@ -238,7 +265,7 @@ public sealed class VehicleTests
         var vehicle = CreateValid();
 
         var exception = Assert.Throws<VehicleValidationException>(
-            () => vehicle.UpdateMileage(mileage, Now.AddHours(1)));
+            () => vehicle.UpdateMileage(mileage, highestRecordMileage: null, Now.AddHours(1)));
 
         Assert.Contains("mileage", exception.Errors.Keys, StringComparer.Ordinal);
         Assert.Equal(52_300, vehicle.CurrentMileage);

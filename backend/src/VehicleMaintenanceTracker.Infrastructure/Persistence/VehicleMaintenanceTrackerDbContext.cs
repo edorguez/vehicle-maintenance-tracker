@@ -18,6 +18,8 @@ public sealed class VehicleMaintenanceTrackerDbContext(
 
     public DbSet<ComponentIssue> ComponentIssues => Set<ComponentIssue>();
 
+    public DbSet<IntervalOverride> IntervalOverrides => Set<IntervalOverride>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(VehicleMaintenanceTrackerDbContext).Assembly);

@@ -1,10 +1,12 @@
 using VehicleMaintenanceTracker.Domain.Issues;
+using VehicleMaintenanceTracker.Domain.Vehicles;
 
 namespace VehicleMaintenanceTracker.Application.Health;
 
 /// <summary>
 /// Reads the health inputs for the signed-in account's vehicle and persists
-/// component issues. Ownership always comes from the signed-in account.
+/// component issues and interval overrides. Ownership always comes from the
+/// signed-in account.
 /// </summary>
 public interface IVehicleHealthRepository
 {
@@ -25,9 +27,19 @@ public interface IVehicleHealthRepository
         string componentKey,
         CancellationToken cancellationToken);
 
+    /// <summary>The one override for a stored vehicle and tracked key, or null.</summary>
+    Task<IntervalOverride?> FindIntervalOverrideAsync(
+        Guid vehicleId,
+        string componentKey,
+        CancellationToken cancellationToken);
+
     void Add(ComponentIssue issue);
 
     void Remove(ComponentIssue issue);
+
+    void Add(IntervalOverride interval);
+
+    void Remove(IntervalOverride interval);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

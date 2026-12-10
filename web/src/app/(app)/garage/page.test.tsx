@@ -1,10 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { deleteProblem, reportProblem } from "@/features/garage/drawer/issue-api";
 import { loadHealth } from "@/features/garage/health-api";
 import { loadComponentHistory } from "@/features/garage/history";
 import { useGarageStore } from "@/features/garage/store";
-import type { ComponentHealthResponse, HealthResponse } from "@/lib/api-client";
+import { createRecord, loadCatalog } from "@/features/history/api";
+import type {
+  ComponentHealthResponse,
+  HealthResponse,
+  IssueResponse,
+} from "@/lib/api-client";
 import GaragePage from "./page";
 
 // three.js is not the subject here; the stage has its own tests.
@@ -20,8 +26,24 @@ vi.mock("@/features/garage/history", () => ({
   loadComponentHistory: vi.fn(),
 }));
 
+vi.mock("@/features/garage/drawer/issue-api", () => ({
+  reportProblem: vi.fn(),
+  deleteProblem: vi.fn(),
+}));
+
+// The drawer's Log service action opens the shared form from the history feature.
+vi.mock("@/features/history/api", () => ({
+  createRecord: vi.fn(),
+  updateRecord: vi.fn(),
+  loadCatalog: vi.fn(),
+}));
+
 const loadHealthMock = vi.mocked(loadHealth);
 const loadHistoryMock = vi.mocked(loadComponentHistory);
+const reportProblemMock = vi.mocked(reportProblem);
+const deleteProblemMock = vi.mocked(deleteProblem);
+const createRecordMock = vi.mocked(createRecord);
+const loadCatalogMock = vi.mocked(loadCatalog);
 
 function component(
   key: string,
@@ -65,6 +87,59 @@ const health: HealthResponse = {
   ],
 };
 
+const tiresIssue: IssueResponse = {
+  id: "019b0000-0000-7000-8000-000000000010",
+  componentKey: "tires",
+  note: "Vibration at highway speed",
+  reportedOn: "2026-12-04",
+  createdAt: "2026-12-04T16:10:00Z",
+};
+
+/** The same car once an issue, or a saved service, has changed the tires. */
+function healthWithTires(tires: ComponentHealthResponse, attention: HealthResponse["attention"]): HealthResponse {
+  return {
+    ...health,
+    components: health.components.map((item) => (item.key === "tires" ? tires : item)),
+    attention,
+  };
+}
+
+const reportedHealth = healthWithTires(
+  { ...component("tires", "Tires and wheels", "part", "NeedsRepair", 0), openIssue: tiresIssue },
+  [
+    { kind: "component", key: "brakes", label: "Brakes", status: "NeedsRepair" },
+    { kind: "component", key: "tires", label: "Tires and wheels", status: "NeedsRepair" },
+  ],
+);
+
+const servicedHealth = healthWithTires(
+  {
+    ...component("tires", "Tires and wheels", "part", "Good", 1),
+    lastServicedOn: "2026-12-10",
+    lastServicedMileage: 52_300,
+    dueOn: "2027-06-10",
+    dueAtMileage: 58_300,
+  },
+  [{ kind: "component", key: "brakes", label: "Brakes", status: "NeedsRepair" }],
+);
+
+const catalog = [
+  {
+    key: "tires",
+    name: "Tires and wheels",
+    group: "part",
+    defaultIntervalMiles: 6_000,
+    defaultIntervalMonths: 6,
+  },
+  {
+    key: "brakes",
+    name: "Brakes",
+    group: "part",
+    defaultIntervalMiles: 30_000,
+    defaultIntervalMonths: 36,
+  },
+];
+
 function renderPage() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
@@ -82,6 +157,25 @@ beforeEach(() => {
   useGarageStore.setState({ selectedKey: null, hoveredKey: null, mode: "parts" });
   loadHealthMock.mockResolvedValue(health);
   loadHistoryMock.mockResolvedValue({ items: [], total: 0 });
+  loadCatalogMock.mockResolvedValue(catalog);
+  reportProblemMock.mockResolvedValue({ ok: true, issue: tiresIssue });
+  deleteProblemMock.mockResolvedValue({ ok: true });
+  createRecordMock.mockResolvedValue({
+    ok: true,
+    record: {
+      id: "019b0000-0000-7000-8000-000000000020",
+      performedOn: "2026-12-10",
+      mileage: 52_300,
+      title: "Tire replacement",
+      category: "Repair",
+      cost: 0,
+      shop: null,
+      notes: null,
+      componentKeys: ["tires"],
+      createdAt: "2026-12-10T18:00:00Z",
+      updatedAt: "2026-12-10T18:00:00Z",
+    },
+  });
 });
 
 describe("GaragePage", () => {
@@ -182,5 +276,119 @@ describe("GaragePage", () => {
     expect(
       await within(panel).findByRole("button", { name: /Tires and wheels/ }),
     ).toBeInTheDocument();
+  });
+
+  it("turns the part Needs repair in the drawer, the list and the rail after a report", async () => {
+    loadHealthMock
+      .mockResolvedValueOnce(health)
+      .mockResolvedValueOnce(reportedHealth);
+
+    renderPage();
+
+    const panel = await screen.findByRole("region", { name: "Components" });
+    fireEvent.click(await within(panel).findByRole("button", { name: /Tires and wheels/ }));
+
+    const drawer = await screen.findByRole("region", { name: "Tires and wheels" });
+
+    fireEvent.click(within(drawer).getByRole("button", { name: "Report a problem" }));
+
+    const report = await screen.findByRole("dialog", { name: "Report a problem" });
+    fireEvent.change(within(report).getByLabelText("What is wrong?"), {
+      target: { value: "Vibration at highway speed" },
+    });
+    fireEvent.click(within(report).getByRole("button", { name: "Report problem" }));
+
+    // Health is read again, not reloaded: the same three surfaces repaint.
+    expect(await within(drawer).findByText("Open problem")).toBeInTheDocument();
+    expect(reportProblemMock).toHaveBeenCalledWith("tires", "Vibration at highway speed");
+    await waitFor(() => {
+      expect(loadHealthMock).toHaveBeenCalledTimes(2);
+    });
+
+    const tiresRow = await within(panel).findByRole("button", { name: /Tires and wheels/ });
+    const rail = screen.getByRole("complementary", { name: "Needs attention" });
+
+    expect(within(drawer).getByText("Needs repair")).toBeInTheDocument();
+    expect(within(drawer).getByText("Vibration at highway speed")).toBeInTheDocument();
+    expect(within(tiresRow).getByText("Needs repair")).toBeInTheDocument();
+    expect(within(rail).getByRole("button", { name: /Tires and wheels/ })).toBeInTheDocument();
+  });
+
+  it("returns the part to its service status once the open report is deleted", async () => {
+    loadHealthMock
+      .mockResolvedValueOnce(reportedHealth)
+      .mockResolvedValueOnce(health);
+
+    renderPage();
+
+    const panel = await screen.findByRole("region", { name: "Components" });
+    fireEvent.click(await within(panel).findByRole("button", { name: /Tires and wheels/ }));
+
+    const drawer = await screen.findByRole("region", { name: "Tires and wheels" });
+
+    expect(within(drawer).getByText("Open problem")).toBeInTheDocument();
+
+    fireEvent.click(within(drawer).getByRole("button", { name: "Delete report" }));
+
+    const confirm = await screen.findByRole("dialog", {
+      name: "Delete this problem report?",
+    });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Delete report" }));
+
+    expect(deleteProblemMock).toHaveBeenCalledWith(tiresIssue.id);
+    await waitFor(() => {
+      expect(loadHealthMock).toHaveBeenCalledTimes(2);
+    });
+
+    const rail = screen.getByRole("complementary", { name: "Needs attention" });
+
+    expect(within(drawer).getByText("Overdue")).toBeInTheDocument();
+    expect(within(drawer).queryByText("Open problem")).not.toBeInTheDocument();
+    // Back to its service history: overdue on time, not Needs repair.
+    expect(within(rail).getByRole("button", { name: /Tires and wheels/ })).toBeInTheDocument();
+  });
+
+  it("repaints the drawer, the list and the rail from the saved service, without a reload", async () => {
+    loadHealthMock
+      .mockResolvedValueOnce(health)
+      .mockResolvedValueOnce(servicedHealth);
+
+    renderPage();
+
+    const panel = await screen.findByRole("region", { name: "Components" });
+    fireEvent.click(await within(panel).findByRole("button", { name: /Tires and wheels/ }));
+
+    const drawer = await screen.findByRole("region", { name: "Tires and wheels" });
+
+    fireEvent.click(within(drawer).getByRole("button", { name: "Log service" }));
+
+    const form = await screen.findByRole("dialog", { name: "Log service" });
+    fireEvent.change(within(form).getByLabelText("Title"), {
+      target: { value: "Tire replacement" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Save service" }));
+
+    await waitFor(() => {
+      expect(createRecordMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Tire replacement",
+          mileage: 52_300,
+          componentKeys: ["tires"],
+        }),
+      );
+    });
+    await waitFor(() => {
+      expect(loadHealthMock).toHaveBeenCalledTimes(2);
+    });
+
+    const tiresRow = await within(panel).findByRole("button", { name: /Tires and wheels/ });
+    const rail = screen.getByRole("complementary", { name: "Needs attention" });
+
+    // The drawer stays open on the same component and now shows the new status.
+    expect(within(drawer).getByText("Good")).toBeInTheDocument();
+    expect(drawer.textContent).toContain("Dec 10, 2026");
+    expect(within(tiresRow).getByText("Good")).toBeInTheDocument();
+    expect(within(rail).queryByRole("button", { name: /Tires and wheels/ })).not.toBeInTheDocument();
+    expect(within(rail).getByRole("button", { name: /Brakes/ })).toBeInTheDocument();
   });
 });

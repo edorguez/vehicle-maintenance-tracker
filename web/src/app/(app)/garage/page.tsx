@@ -85,7 +85,11 @@ export default function GaragePage() {
 
         <div className="space-y-4">
           {selected ? (
-            <ComponentDrawer component={selected} onClose={clearSelection} />
+            <ComponentDrawer
+              component={selected}
+              currentMileage={Number(health?.currentMileage ?? 0)}
+              onClose={clearSelection}
+            />
           ) : null}
 
           <AttentionRail

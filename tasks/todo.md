@@ -89,8 +89,8 @@ Procedural X-ray car with one named group per catalog key, orbit, hover label, c
 
 ### Checkpoint after Task 5
 - [x] Tests and builds pass
-- [ ] **3D go/no-go:** the car is good enough to continue or is simplified now
-- [ ] Owner approves before continuing
+- [x] **3D go/no-go:** the car is good enough to continue or is simplified now
+- [x] Owner approves before continuing
 
 ## [ ] Task 6: Register, sign in, sign out API
 

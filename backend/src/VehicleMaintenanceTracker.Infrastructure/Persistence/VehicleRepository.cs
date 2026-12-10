@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using VehicleMaintenanceTracker.Application.Vehicles;
 using VehicleMaintenanceTracker.Domain.Vehicles;
 
@@ -23,7 +22,7 @@ public sealed class VehicleRepository(VehicleMaintenanceTrackerDbContext context
             await context.SaveChangesAsync(cancellationToken);
             return true;
         }
-        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+        catch (DbUpdateException exception) when (PostgresErrors.IsUniqueViolation(exception))
         {
             // The unique owner index is the race-safe guard against a second vehicle.
             return false;
@@ -32,10 +31,4 @@ public sealed class VehicleRepository(VehicleMaintenanceTrackerDbContext context
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) =>
         context.SaveChangesAsync(cancellationToken);
-
-    private static bool IsUniqueViolation(DbUpdateException exception) =>
-        exception.InnerException is PostgresException
-        {
-            SqlState: PostgresErrorCodes.UniqueViolation,
-        };
 }

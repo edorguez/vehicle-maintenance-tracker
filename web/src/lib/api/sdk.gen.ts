@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateServiceRecordData, CreateServiceRecordErrors, CreateServiceRecordResponses, CreateVehicleData, CreateVehicleErrors, CreateVehicleResponses, DeleteServiceRecordData, DeleteServiceRecordErrors, DeleteServiceRecordResponses, DemoSignInData, DemoSignInErrors, DemoSignInResponses, GetCatalogData, GetCatalogErrors, GetCatalogResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetServiceRecordData, GetServiceRecordErrors, GetServiceRecordResponses, GetStatusData, GetStatusResponses, GetVehicleData, GetVehicleErrors, GetVehicleResponses, ListServiceRecordsData, ListServiceRecordsErrors, ListServiceRecordsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, UpdateOdometerData, UpdateOdometerErrors, UpdateOdometerResponses, UpdateServiceRecordData, UpdateServiceRecordErrors, UpdateServiceRecordResponses, UpdateVehicleData, UpdateVehicleErrors, UpdateVehicleResponses } from './types.gen';
+import type { CreateServiceRecordData, CreateServiceRecordErrors, CreateServiceRecordResponses, CreateVehicleData, CreateVehicleErrors, CreateVehicleResponses, DeleteComponentIssueData, DeleteComponentIssueErrors, DeleteComponentIssueResponses, DeleteServiceRecordData, DeleteServiceRecordErrors, DeleteServiceRecordResponses, DemoSignInData, DemoSignInErrors, DemoSignInResponses, GetCatalogData, GetCatalogErrors, GetCatalogResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetServiceRecordData, GetServiceRecordErrors, GetServiceRecordResponses, GetStatusData, GetStatusResponses, GetVehicleData, GetVehicleErrors, GetVehicleHealthData, GetVehicleHealthErrors, GetVehicleHealthResponses, GetVehicleResponses, ListServiceRecordsData, ListServiceRecordsErrors, ListServiceRecordsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, ReportComponentIssueData, ReportComponentIssueErrors, ReportComponentIssueResponses, UpdateOdometerData, UpdateOdometerErrors, UpdateOdometerResponses, UpdateServiceRecordData, UpdateServiceRecordErrors, UpdateServiceRecordResponses, UpdateVehicleData, UpdateVehicleErrors, UpdateVehicleResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -148,3 +148,25 @@ export const updateServiceRecord = <ThrowOnError extends boolean = false>(option
         ...options.headers
     }
 });
+
+/**
+ * Return component statuses, summary and attention for the signed-in account's car
+ */
+export const getVehicleHealth = <ThrowOnError extends boolean = false>(options?: Options<GetVehicleHealthData, ThrowOnError>): RequestResult<GetVehicleHealthResponses, GetVehicleHealthErrors, ThrowOnError> => (options?.client ?? client).get<GetVehicleHealthResponses, GetVehicleHealthErrors, ThrowOnError>({ url: '/api/v1/vehicle/health', ...options });
+
+/**
+ * Report a problem on a tracked component
+ */
+export const reportComponentIssue = <ThrowOnError extends boolean = false>(options: Options<ReportComponentIssueData, ThrowOnError>): RequestResult<ReportComponentIssueResponses, ReportComponentIssueErrors, ThrowOnError> => (options.client ?? client).post<ReportComponentIssueResponses, ReportComponentIssueErrors, ThrowOnError>({
+    url: '/api/v1/vehicle/components/{key}/issues',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete an issue, reopening the derived state if applicable
+ */
+export const deleteComponentIssue = <ThrowOnError extends boolean = false>(options: Options<DeleteComponentIssueData, ThrowOnError>): RequestResult<DeleteComponentIssueResponses, DeleteComponentIssueErrors, ThrowOnError> => (options.client ?? client).delete<DeleteComponentIssueResponses, DeleteComponentIssueErrors, ThrowOnError>({ url: '/api/v1/vehicle/issues/{id}', ...options });

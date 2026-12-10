@@ -86,8 +86,9 @@ builder.Services.Configure<AuthRateLimitingOptions>(
     builder.Configuration.GetSection(AuthRateLimitingOptions.SectionName));
 
 // Browsers reach the API through the web rewrite, so the connection address is the
-// web container. Next.js sets X-Forwarded-For; trust that one hop and nothing else.
-// Loopback stays in the default trust list for local `dotnet run` calls.
+// web container. The web proxy drops any X-Forwarded-* value the browser sent
+// (web/src/proxy.ts) and Next.js supplies the client address, so only the Docker
+// bridge is trusted here. Loopback stays in the default list for local `dotnet run`.
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -107,34 +108,17 @@ builder.Services.AddRateLimiter(options =>
         var auth = httpContext.RequestServices
             .GetRequiredService<IOptions<AuthRateLimitingOptions>>().Value;
 
-        // Partition on the client IP only: a path would be an unbounded, attacker-chosen key.
-        return RateLimitPartition.GetFixedWindowLimiter(
-            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                AutoReplenishment = true,
-                PermitLimit = auth.PermitLimit,
-                QueueLimit = 0,
-                Window = auth.Window,
-            });
+        return ClientPartition(httpContext, auth.PermitLimit, auth.Window);
     });
 
+    // Safe session checks get their own larger budget, so a page load can never
+    // exhaust the credential limit that guards sign-in.
     options.AddPolicy(AuthRateLimitingOptions.SessionPolicyName, httpContext =>
     {
         var auth = httpContext.RequestServices
             .GetRequiredService<IOptions<AuthRateLimitingOptions>>().Value;
 
-        // Safe session checks get their own larger budget, so a page load can
-        // never exhaust the credential limit that guards sign-in.
-        return RateLimitPartition.GetFixedWindowLimiter(
-            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                AutoReplenishment = true,
-                PermitLimit = auth.SessionPermitLimit,
-                QueueLimit = 0,
-                Window = auth.Window,
-            });
+        return ClientPartition(httpContext, auth.SessionPermitLimit, auth.Window);
     });
 
     options.OnRejected = async (context, _) =>
@@ -153,6 +137,23 @@ builder.Services.AddRateLimiter(options =>
             "Too many authentication attempts. Try again later.");
     };
 });
+
+// Partition on the client IP only: a path would be an unbounded, attacker-chosen
+// key. The forwarded-header trust above turns the proxy peer into the browser
+// address, and web/src/proxy.ts stops the browser choosing it.
+static RateLimitPartition<string> ClientPartition(
+    HttpContext httpContext,
+    int permitLimit,
+    TimeSpan window) =>
+    RateLimitPartition.GetFixedWindowLimiter(
+        httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            AutoReplenishment = true,
+            PermitLimit = permitLimit,
+            QueueLimit = 0,
+            Window = window,
+        });
 
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);

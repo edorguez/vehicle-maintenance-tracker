@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadHealth } from "@/features/garage/health-api";
+import { loadComponentHistory } from "@/features/garage/history";
 import { useGarageStore } from "@/features/garage/store";
 import type { ComponentHealthResponse, HealthResponse } from "@/lib/api-client";
 import GaragePage from "./page";
@@ -15,7 +16,12 @@ vi.mock("@/features/garage/health-api", () => ({
   loadHealth: vi.fn(),
 }));
 
+vi.mock("@/features/garage/history", () => ({
+  loadComponentHistory: vi.fn(),
+}));
+
 const loadHealthMock = vi.mocked(loadHealth);
+const loadHistoryMock = vi.mocked(loadComponentHistory);
 
 function component(
   key: string,
@@ -75,6 +81,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   useGarageStore.setState({ selectedKey: null, hoveredKey: null, mode: "parts" });
   loadHealthMock.mockResolvedValue(health);
+  loadHistoryMock.mockResolvedValue([]);
 });
 
 describe("GaragePage", () => {
@@ -93,7 +100,7 @@ describe("GaragePage", () => {
     expect(within(rail).getByRole("button", { name: /Brakes/ })).toBeInTheDocument();
   });
 
-  it("labels a hovered part with the live status, not the car fixture", async () => {
+  it("labels a hovered part with the live status, not a fixture", async () => {
     renderPage();
 
     const panel = await screen.findByRole("region", { name: "Components" });
@@ -104,9 +111,44 @@ describe("GaragePage", () => {
 
     const stage = screen.getByRole("region", { name: "Garage" });
 
-    // The 3D fixture still says Good for the brakes; health says Needs repair.
+    // The brakes are Needs repair in health, and the stage label must agree.
     expect(within(stage).getByText("Brakes")).toBeInTheDocument();
     expect(within(stage).getByText("Needs repair")).toBeInTheDocument();
+  });
+
+  it("opens the component drawer from the attention rail", async () => {
+    renderPage();
+
+    const rail = await screen.findByRole("complementary", { name: "Needs attention" });
+
+    fireEvent.click(await within(rail).findByRole("button", { name: /Brakes/ }));
+
+    const drawer = await screen.findByRole("region", { name: "Brakes" });
+
+    expect(useGarageStore.getState().selectedKey).toBe("brakes");
+    expect(within(drawer).getByText("Needs repair")).toBeInTheDocument();
+    expect(
+      await within(drawer).findByText("No history yet. Log your first service."),
+    ).toBeInTheDocument();
+  });
+
+  it("opens the same drawer from a panel row and closes it back to a clean state", async () => {
+    renderPage();
+
+    const panel = await screen.findByRole("region", { name: "Components" });
+
+    fireEvent.click(
+      await within(panel).findByRole("button", { name: /Tires and wheels/ }),
+    );
+
+    const drawer = await screen.findByRole("region", { name: "Tires and wheels" });
+
+    expect(useGarageStore.getState().selectedKey).toBe("tires");
+
+    fireEvent.click(within(drawer).getByRole("button", { name: "Close component details" }));
+
+    expect(screen.queryByRole("region", { name: "Tires and wheels" })).not.toBeInTheDocument();
+    expect(useGarageStore.getState().selectedKey).toBeNull();
   });
 
   it("keeps the pill and states the panel is loading", async () => {

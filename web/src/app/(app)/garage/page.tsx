@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
+import { ComponentDrawer } from "@/features/garage/drawer/component-drawer";
 import { loadHealth } from "@/features/garage/health-api";
 import { AttentionRail } from "@/features/garage/panel/attention-rail";
 import { ComponentPanel } from "@/features/garage/panel/component-panel";
@@ -31,9 +32,12 @@ export default function GaragePage() {
 
   const hoveredKey = useGarageStore((state) => state.hoveredKey);
   const hover = useGarageStore((state) => state.hover);
-  // Hover names come from health so the label never disagrees with the list;
-  // the car still colours itself from its fixture until Task 19.
+  const selectedKey = useGarageStore((state) => state.selectedKey);
+  const clearSelection = useGarageStore((state) => state.clearSelection);
+  // Hover names and the drawer both read health, so neither can disagree with
+  // the list. The 3D car colours itself from the same response.
   const hovered = health?.components.find((component) => component.key === hoveredKey) ?? null;
+  const selected = health?.components.find((component) => component.key === selectedKey) ?? null;
   const hoveredDisplay = hovered ? displayForStatus(hovered.status) : null;
   const retry = () => {
     void healthQuery.refetch();
@@ -59,8 +63,8 @@ export default function GaragePage() {
             className="relative mt-4 h-[45vh] min-h-[360px] overflow-hidden rounded-panel border border-line bg-panel lg:h-[60vh]"
             onPointerLeave={() => hover(null)}
           >
-            <div aria-hidden="true" className="h-full w-full">
-              <CarStage />
+            <div className="h-full w-full">
+              <CarStage components={health?.components ?? null} />
             </div>
             <p className="sr-only">
               3D car view. The component list has the same information and works
@@ -79,12 +83,18 @@ export default function GaragePage() {
           </div>
         </section>
 
-        <AttentionRail
-          attention={health?.attention ?? null}
-          pending={healthQuery.isPending}
-          problem={problem}
-          onRetry={retry}
-        />
+        <div className="space-y-4">
+          {selected ? (
+            <ComponentDrawer component={selected} onClose={clearSelection} />
+          ) : null}
+
+          <AttentionRail
+            attention={health?.attention ?? null}
+            pending={healthQuery.isPending}
+            problem={problem}
+            onRetry={retry}
+          />
+        </div>
       </div>
 
       <ComponentPanel

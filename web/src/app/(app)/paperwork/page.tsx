@@ -29,9 +29,8 @@ export default function PaperworkPage() {
   const deleteTriggerRef = useRef<HTMLElement | null>(null);
 
   /** Remembers the control opening a dialog so closing it can restore focus. */
-  function rememberTrigger(target: RefObject<HTMLElement | null>) {
-    target.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  function rememberTrigger(target: RefObject<HTMLElement | null>, trigger: HTMLElement) {
+    target.current = trigger;
   }
 
   async function confirmDelete() {
@@ -78,8 +77,8 @@ export default function PaperworkPage() {
 
         <button
           type="button"
-          onClick={() => {
-            rememberTrigger(formTriggerRef);
+          onClick={(event) => {
+            rememberTrigger(formTriggerRef, event.currentTarget);
             setEditing(null);
             setFormOpen(true);
           }}
@@ -108,13 +107,13 @@ export default function PaperworkPage() {
           onRetry={() => {
             void renewalsQuery.refetch();
           }}
-          onEdit={(renewal) => {
-            rememberTrigger(formTriggerRef);
+          onEdit={(renewal, trigger) => {
+            rememberTrigger(formTriggerRef, trigger);
             setEditing(renewal);
             setFormOpen(true);
           }}
-          onDelete={(renewal) => {
-            rememberTrigger(deleteTriggerRef);
+          onDelete={(renewal, trigger) => {
+            rememberTrigger(deleteTriggerRef, trigger);
             setDeleteProblem(null);
             setDeleteTarget(renewal);
           }}

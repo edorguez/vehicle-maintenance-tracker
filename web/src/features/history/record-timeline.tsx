@@ -15,8 +15,8 @@ type RecordTimelineProps = {
   lastPage: number;
   onRetry: () => void;
   onFirstPage: () => void;
-  onEdit: (record: ServiceRecordResponse) => void;
-  onDelete: (record: ServiceRecordResponse) => void;
+  onEdit: (record: ServiceRecordResponse, trigger: HTMLElement) => void;
+  onDelete: (record: ServiceRecordResponse, trigger: HTMLElement) => void;
 };
 
 /** Every list has loading, empty and error states (SPEC.md). */
@@ -149,7 +149,7 @@ export function RecordTimeline({
                 <button
                   type="button"
                   aria-label={`Edit ${record.title}`}
-                  onClick={() => onEdit(record)}
+                  onClick={(event) => onEdit(record, event.currentTarget)}
                   className="rounded-control border border-line px-3 py-1 text-meta text-ink"
                 >
                   Edit
@@ -157,7 +157,7 @@ export function RecordTimeline({
                 <button
                   type="button"
                   aria-label={`Delete ${record.title}`}
-                  onClick={() => onDelete(record)}
+                  onClick={(event) => onDelete(record, event.currentTarget)}
                   className="rounded-control border border-line px-3 py-1 text-meta text-ink"
                 >
                   Delete

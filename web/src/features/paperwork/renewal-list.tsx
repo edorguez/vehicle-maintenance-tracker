@@ -9,8 +9,8 @@ type RenewalListProps = {
   pending: boolean;
   problem: string | null;
   onRetry: () => void;
-  onEdit: (renewal: RenewalResponse) => void;
-  onDelete: (renewal: RenewalResponse) => void;
+  onEdit: (renewal: RenewalResponse, trigger: HTMLElement) => void;
+  onDelete: (renewal: RenewalResponse, trigger: HTMLElement) => void;
 };
 
 /**
@@ -178,7 +178,7 @@ export function RenewalList({
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
-                      onClick={() => onEdit(renewal)}
+                      onClick={(event) => onEdit(renewal, event.currentTarget)}
                       aria-label={`Edit ${renewalName(renewal)}`}
                       className="rounded-control border border-line px-2 py-1 text-label text-ink"
                     >
@@ -186,7 +186,7 @@ export function RenewalList({
                     </button>
                     <button
                       type="button"
-                      onClick={() => onDelete(renewal)}
+                      onClick={(event) => onDelete(renewal, event.currentTarget)}
                       aria-label={`Delete ${renewalName(renewal)}`}
                       className="rounded-control border border-line px-2 py-1 text-label text-ink"
                     >

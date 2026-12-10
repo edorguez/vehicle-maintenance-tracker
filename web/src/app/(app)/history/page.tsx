@@ -73,9 +73,8 @@ export default function HistoryPage() {
   }
 
   /** Remembers the control opening a dialog so closing it can restore focus. */
-  function rememberDialogTrigger() {
-    dialogTriggerRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  function rememberDialogTrigger(trigger: HTMLElement) {
+    dialogTriggerRef.current = trigger;
   }
 
   // A new filter starts at page 1; the old page number would point at rows that
@@ -158,13 +157,13 @@ export default function HistoryPage() {
               void recordsQuery.refetch();
             }}
             onFirstPage={() => applyFilters({ ...filters, page: 1 })}
-            onEdit={(record) => {
-              rememberDialogTrigger();
+            onEdit={(record, trigger) => {
+              rememberDialogTrigger(trigger);
               setEditing(record);
               setFormOpen(true);
             }}
-            onDelete={(record) => {
-              rememberDialogTrigger();
+            onDelete={(record, trigger) => {
+              rememberDialogTrigger(trigger);
               setDeleteProblem(null);
               setDeleteTarget(record);
             }}

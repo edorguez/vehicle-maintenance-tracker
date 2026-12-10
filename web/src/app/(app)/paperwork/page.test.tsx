@@ -281,7 +281,8 @@ describe("PaperworkPage", () => {
 
     await screen.findByRole("table");
     const add = screen.getByRole("button", { name: "Add paperwork" });
-    add.focus();
+    // Deliberately not focused first: the trigger comes from the click event,
+    // so a pointer click that never focused the button still restores it.
     fireEvent.click(add);
 
     expect(await screen.findByRole("dialog")).toBeInTheDocument();

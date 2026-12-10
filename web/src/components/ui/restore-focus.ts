@@ -15,7 +15,15 @@ export function restoreDialogFocus(
 ): void {
   const trigger = triggerRef?.current;
 
-  if (trigger?.isConnected) {
+  // `<body>`/`<html>` are connected but are not controls: focusing them is a
+  // no-op that would suppress the dialog's own fall-through behaviour.
+  if (
+    trigger !== null &&
+    trigger !== undefined &&
+    trigger.isConnected &&
+    trigger !== trigger.ownerDocument.body &&
+    trigger !== trigger.ownerDocument.documentElement
+  ) {
     event.preventDefault();
     trigger.focus();
   }

@@ -155,16 +155,16 @@ Vehicle aggregate: create, read and update vehicle details. Odometer update arri
 **Files likely touched:** `Domain/Vehicles`, `Application/Vehicles`, Infrastructure configuration and migration, endpoints, tests
 **Scope:** M · **Model:** `opencode-go/glm-5.3`
 
-## [ ] Task 10: Onboarding, app shell and sign-out
+## [x] Task 10: Onboarding, app shell and sign-out
 
 Onboarding form, header navigation, odometer update and a sign-out control that clears all user-scoped query caches.
 
 **Acceptance criteria:**
-- [ ] Accounts without a car are sent to `/onboarding`
-- [ ] "Log service" appears on authenticated vehicle routes, not onboarding
-- [ ] Odometer updates from the header and health can refresh
-- [ ] Sign-out clears cached data before returning to `/login`
-- [ ] Login survives reload and an API restart in the compose stack
+- [x] Accounts without a car are sent to `/onboarding`
+- [x] "Log service" appears on authenticated vehicle routes, not onboarding
+- [x] Odometer updates from the header and health can refresh
+- [x] Sign-out clears cached data before returning to `/login`
+- [x] Login survives reload and an API restart in the compose stack
 
 **Verification:** Component test; manual compose flow: login → reload → API restart → reload → sign-out
 **Dependencies:** 8, 9
@@ -172,10 +172,10 @@ Onboarding form, header navigation, odometer update and a sign-out control that 
 **Scope:** M · **Model:** `opencode-go/glm-5.3`
 
 ### Checkpoint after Task 10
-- [ ] Tests and builds pass
-- [ ] Register → onboarding → garage and demo login work in Docker
-- [ ] Session survives reload and API restart; sign-out works
-- [ ] Owner approves before continuing
+- [x] Tests and builds pass
+- [x] Register → onboarding → garage and demo login work in Docker
+- [x] Session survives reload and API restart; sign-out works
+- [x] Owner approves before continuing
 
 ## [ ] Task 11: Catalog and health rules (test-first)
 

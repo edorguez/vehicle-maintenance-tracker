@@ -120,6 +120,24 @@ public sealed class Vehicle
         UpdatedAt = now;
     }
 
+    /// <summary>
+    /// docs/api.md: a manual correction replaces the reading. The floor from
+    /// existing service records arrives with the records aggregate (Task 12).
+    /// </summary>
+    public void UpdateMileage(int mileage, DateTimeOffset now)
+    {
+        if (mileage is < 0 or > MaxMileage)
+        {
+            throw new VehicleValidationException(new Dictionary<string, string[]>
+            {
+                ["mileage"] = [$"Mileage must be between 0 and {MaxMileage}."],
+            });
+        }
+
+        CurrentMileage = mileage;
+        UpdatedAt = now;
+    }
+
     private static (Normalised? Values, Dictionary<string, string[]> Errors) Normalise(
         VehicleDetails details,
         DateOnly today)

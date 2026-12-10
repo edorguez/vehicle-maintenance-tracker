@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { signUp } from "@/features/auth/api";
-import { Button, Field, FormProblem } from "@/features/auth/auth-form";
+import { Button, Field, FormProblem } from "@/components/ui/form";
 import type { FieldErrors } from "@/features/auth/problem";
 
 const passwordHint =

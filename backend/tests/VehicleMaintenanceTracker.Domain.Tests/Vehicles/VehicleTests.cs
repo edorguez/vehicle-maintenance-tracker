@@ -204,6 +204,47 @@ public sealed class VehicleTests
         Assert.Equal(Now, vehicle.UpdatedAt);
     }
 
+    [Fact]
+    public void UpdateMileage_ReplacesTheReadingAndKeepsTheDetails()
+    {
+        var vehicle = CreateValid();
+        var correctedAt = Now.AddHours(1);
+
+        vehicle.UpdateMileage(51_000, correctedAt);
+
+        Assert.Equal(51_000, vehicle.CurrentMileage);
+        Assert.Equal(correctedAt, vehicle.UpdatedAt);
+        Assert.Equal(Now, vehicle.CreatedAt);
+        Assert.Equal("Toyota", vehicle.Make);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2_000_000)]
+    public void UpdateMileage_AcceptsTheBoundaries(int mileage)
+    {
+        var vehicle = CreateValid();
+
+        vehicle.UpdateMileage(mileage, Now.AddHours(1));
+
+        Assert.Equal(mileage, vehicle.CurrentMileage);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(2_000_001)]
+    public void UpdateMileage_OutsideTheAllowedRange_IsRejectedAndLeavesTheReading(int mileage)
+    {
+        var vehicle = CreateValid();
+
+        var exception = Assert.Throws<VehicleValidationException>(
+            () => vehicle.UpdateMileage(mileage, Now.AddHours(1)));
+
+        Assert.Contains("mileage", exception.Errors.Keys, StringComparer.Ordinal);
+        Assert.Equal(52_300, vehicle.CurrentMileage);
+        Assert.Equal(Now, vehicle.UpdatedAt);
+    }
+
     private static Vehicle CreateValid(
         string? make = "Toyota",
         string? model = "Corolla",

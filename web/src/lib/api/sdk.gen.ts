@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateVehicleData, CreateVehicleErrors, CreateVehicleResponses, DemoSignInData, DemoSignInErrors, DemoSignInResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetStatusData, GetStatusResponses, GetVehicleData, GetVehicleErrors, GetVehicleResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, UpdateVehicleData, UpdateVehicleErrors, UpdateVehicleResponses } from './types.gen';
+import type { CreateVehicleData, CreateVehicleErrors, CreateVehicleResponses, DemoSignInData, DemoSignInErrors, DemoSignInResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetStatusData, GetStatusResponses, GetVehicleData, GetVehicleErrors, GetVehicleResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, UpdateOdometerData, UpdateOdometerErrors, UpdateOdometerResponses, UpdateVehicleData, UpdateVehicleErrors, UpdateVehicleResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -86,6 +86,18 @@ export const createVehicle = <ThrowOnError extends boolean = false>(options: Opt
  */
 export const updateVehicle = <ThrowOnError extends boolean = false>(options: Options<UpdateVehicleData, ThrowOnError>): RequestResult<UpdateVehicleResponses, UpdateVehicleErrors, ThrowOnError> => (options.client ?? client).put<UpdateVehicleResponses, UpdateVehicleErrors, ThrowOnError>({
     url: '/api/v1/vehicle',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Correct the signed-in account's odometer reading
+ */
+export const updateOdometer = <ThrowOnError extends boolean = false>(options: Options<UpdateOdometerData, ThrowOnError>): RequestResult<UpdateOdometerResponses, UpdateOdometerErrors, ThrowOnError> => (options.client ?? client).put<UpdateOdometerResponses, UpdateOdometerErrors, ThrowOnError>({
+    url: '/api/v1/vehicle/odometer',
     ...options,
     headers: {
         'Content-Type': 'application/json',

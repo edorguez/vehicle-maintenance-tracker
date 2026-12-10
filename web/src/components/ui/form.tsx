@@ -3,12 +3,13 @@ import type { ReactNode } from "react";
 type FieldProps = {
   id: string;
   label: string;
-  type: "text" | "email" | "password";
+  type: "text" | "email" | "password" | "number";
   autoComplete: string;
   value: string;
   onChange: (value: string) => void;
   errors?: string[];
   hint?: string;
+  inputMode?: "numeric";
 };
 
 /** A labelled input whose errors are announced and linked with aria-describedby. */
@@ -21,6 +22,7 @@ export function Field({
   onChange,
   errors = [],
   hint,
+  inputMode,
 }: FieldProps) {
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
@@ -38,6 +40,7 @@ export function Field({
         name={id}
         type={type}
         autoComplete={autoComplete}
+        inputMode={inputMode}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={errors.length > 0 ? true : undefined}

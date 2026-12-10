@@ -12,8 +12,10 @@ function request(path: string, cookie?: string): NextRequest {
 }
 
 describe("proxy", () => {
-  it("protects the signed-in home page", () => {
-    expect(config.matcher).toContain("/");
+  it("protects the signed-in routes", () => {
+    expect(config.matcher).toEqual(
+      expect.arrayContaining(["/", "/garage", "/onboarding"]),
+    );
   });
 
   it("sends a visitor without a session cookie to /login", () => {

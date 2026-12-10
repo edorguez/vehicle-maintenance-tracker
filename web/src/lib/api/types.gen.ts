@@ -70,6 +70,10 @@ export type StatusResponse = {
     version: string;
 };
 
+export type UpdateOdometerRequest = {
+    mileage: null | number | string;
+};
+
 export type UpdateVehicleRequest = {
     make: null | string;
     model: null | string;
@@ -362,3 +366,36 @@ export type UpdateVehicleResponses = {
 };
 
 export type UpdateVehicleResponse = UpdateVehicleResponses[keyof UpdateVehicleResponses];
+
+export type UpdateOdometerData = {
+    body: UpdateOdometerRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/vehicle/odometer';
+};
+
+export type UpdateOdometerErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type UpdateOdometerError = UpdateOdometerErrors[keyof UpdateOdometerErrors];
+
+export type UpdateOdometerResponses = {
+    /**
+     * OK
+     */
+    200: VehicleResponse;
+};
+
+export type UpdateOdometerResponse = UpdateOdometerResponses[keyof UpdateOdometerResponses];

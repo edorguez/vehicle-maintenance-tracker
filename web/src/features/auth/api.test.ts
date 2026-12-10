@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "@/lib/api-client";
 import type { AuthUserResponse } from "@/lib/api-client";
-import { loadCurrentUser, signIn, signInAsDemo, signOut, signUp } from "./api";
+import { loadSession, signIn, signInAsDemo, signOut, signUp } from "./api";
 
 // The generated client needs an absolute base URL outside a browser.
 apiClient.setConfig({ baseUrl: "http://web.local" });
@@ -135,13 +135,25 @@ describe("session helpers", () => {
   it("returns the signed-in user", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(user));
 
-    await expect(loadCurrentUser()).resolves.toEqual(user);
+    await expect(loadSession()).resolves.toEqual({ status: "signed-in", user });
   });
 
-  it("returns null when the session has expired", async () => {
+  it("reports an expired session as signed out", async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }));
 
-    await expect(loadCurrentUser()).resolves.toBeNull();
+    await expect(loadSession()).resolves.toEqual({ status: "signed-out" });
+  });
+
+  it("does not report a throttled or failing API as signed out", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 429 }));
+
+    await expect(loadSession()).resolves.toEqual({ status: "unavailable" });
+  });
+
+  it("does not report a server error as signed out", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
+
+    await expect(loadSession()).resolves.toEqual({ status: "unavailable" });
   });
 
   it("signs out with the CSRF header", async () => {

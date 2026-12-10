@@ -52,6 +52,12 @@ internal static class VehicleTestClient
         IReadOnlyDictionary<string, object?> body) =>
         client.PutAsJsonAsync(Path, body, TestContext.Current.CancellationToken);
 
+    public static Task<HttpResponseMessage> UpdateOdometerAsync(
+        HttpClient client,
+        IReadOnlyDictionary<string, object?> body) =>
+        client.PutAsJsonAsync(
+            $"{Path}/odometer", body, TestContext.Current.CancellationToken);
+
     public static async Task<VehicleDto> ReadVehicleAsync(HttpResponseMessage response)
     {
         var vehicle = await response.Content.ReadFromJsonAsync<VehicleDto>(

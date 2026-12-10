@@ -19,12 +19,15 @@ public static class AuthEndpoints
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/auth")
-            .WithTags("Auth")
-            .RequireRateLimiting(AuthRateLimitingOptions.PolicyName);
+            .WithTags("Auth");
 
+        // Only the endpoints that verify or create credentials spend brute-force
+        // permits. /me and /logout are session operations: a page load must not
+        // consume the login budget (docs/api.md, SPEC.md security).
         group.MapPost("/register", RegisterAsync)
             .WithName("RegisterAccount")
             .WithSummary("Create an account and sign in")
+            .RequireRateLimiting(AuthRateLimitingOptions.PolicyName)
             .Produces<AuthUserResponse>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -32,6 +35,7 @@ public static class AuthEndpoints
         group.MapPost("/login", LoginAsync)
             .WithName("Login")
             .WithSummary("Sign in with email and password")
+            .RequireRateLimiting(AuthRateLimitingOptions.PolicyName)
             .Produces<AuthUserResponse>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
@@ -39,6 +43,7 @@ public static class AuthEndpoints
         group.MapPost("/demo", DemoSignInAsync)
             .WithName("DemoSignIn")
             .WithSummary("Sign in as the seeded demo account")
+            .RequireRateLimiting(AuthRateLimitingOptions.PolicyName)
             .Produces<AuthUserResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 

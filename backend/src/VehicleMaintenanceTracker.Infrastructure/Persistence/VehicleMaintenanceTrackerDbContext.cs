@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using VehicleMaintenanceTracker.Domain.Issues;
 using VehicleMaintenanceTracker.Domain.Records;
 using VehicleMaintenanceTracker.Domain.Vehicles;
 using VehicleMaintenanceTracker.Infrastructure.Identity;
@@ -14,6 +15,8 @@ public sealed class VehicleMaintenanceTrackerDbContext(
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
 
     public DbSet<ServiceRecord> ServiceRecords => Set<ServiceRecord>();
+
+    public DbSet<ComponentIssue> ComponentIssues => Set<ComponentIssue>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

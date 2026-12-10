@@ -29,15 +29,7 @@ public static class CatalogEndpoints
         new(
             component.Key,
             component.Name,
-            GroupName(component.Group),
+            ComponentGroupNames.ToWire(component.Group),
             component.DefaultIntervalMiles,
             component.DefaultIntervalMonths);
-
-    /// <summary>docs/api.md: the wire value is lower-case, not the enum name.</summary>
-    private static string GroupName(ComponentGroup group) => group switch
-    {
-        ComponentGroup.Part => "part",
-        ComponentGroup.Fluid => "fluid",
-        _ => "untracked",
-    };
 }

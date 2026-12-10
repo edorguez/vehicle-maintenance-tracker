@@ -102,4 +102,4 @@ Stop for owner approval after Tasks 4, 5, 10, 15, 21, 27 and 32. A checkpoint re
 
 ## Status
 
-Completed: Tasks 1–8. Task 8 (login and register screens) is done; the per-task checkboxes live in `tasks/todo.md`.
+Completed: Tasks 1–9. Task 9 (Vehicle API) is done; the per-task checkboxes live in `tasks/todo.md`.

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  CONSTRAINTS.md measures line coverage for the Domain project only, because the
+  integration tests run in a separate project. The extension matches module paths
+  with ECMAScript regular expressions.
+-->
+<Configuration>
+  <CodeCoverage>
+    <ModulePaths>
+      <Include>
+        <ModulePath>.*VehicleMaintenanceTracker\.Domain\.dll</ModulePath>
+      </Include>
+    </ModulePaths>
+  </CodeCoverage>
+</Configuration>

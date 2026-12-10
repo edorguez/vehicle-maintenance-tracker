@@ -36,6 +36,8 @@ jobs:
       # Integration tests use Testcontainers, so they need the runner's Docker.
       - name: Test
         run: dotnet test backend/VehicleMaintenanceTracker.slnx
+      - name: Domain line coverage
+        run: ./scripts/check-domain-coverage.sh
 
   web:
     name: Web

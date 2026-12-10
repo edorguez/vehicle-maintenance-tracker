@@ -13,7 +13,11 @@ public sealed class ArchitectureTests
             .GetReferencedAssemblies()
             .Select(reference => reference.Name)
             .OfType<string>()
-            .Where(name => !name.StartsWith("System", StringComparison.Ordinal))
+            // netstandard is a framework facade, not a package. The coverage
+            // extension adds it at runtime when it instruments the assembly.
+            .Where(name =>
+                !name.StartsWith("System", StringComparison.Ordinal) &&
+                name != "netstandard")
             .ToArray();
 
         Assert.Empty(references);

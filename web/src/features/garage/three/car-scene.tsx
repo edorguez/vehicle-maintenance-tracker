@@ -15,6 +15,7 @@ import {
 } from "../catalog";
 import { useGarageStore } from "../store";
 import { pickComponentKey } from "./picking";
+import { autoRotateFor } from "./reduced-motion";
 
 type MaterialSet = {
   base: Record<StatusTone, THREE.MeshStandardMaterial>;
@@ -153,13 +154,33 @@ function componentTone(key: ComponentKey): StatusTone {
   return statusTone(findComponent(key).status);
 }
 
+function usePrefersReducedMotion(): boolean {
+  const [reducedMotion, setReducedMotion] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const handleChange = (event: MediaQueryListEvent) => setReducedMotion(event.matches);
+
+    query.addEventListener("change", handleChange);
+    return () => query.removeEventListener("change", handleChange);
+  }, []);
+
+  return reducedMotion;
+}
+
 export function CarScene() {
   const materials = useMaterials();
   const hoveredKey = useGarageStore((state) => state.hoveredKey);
   const selectedKey = useGarageStore((state) => state.selectedKey);
   const select = useGarageStore((state) => state.select);
   const hover = useGarageStore((state) => state.hover);
-  const [autoRotate, setAutoRotate] = useState(true);
+  const reducedMotion = usePrefersReducedMotion();
+  const [hasInteracted, setHasInteracted] = useState(false);
+  const autoRotate = autoRotateFor(hasInteracted, reducedMotion);
   const highlightedKey = hoveredKey ?? selectedKey;
 
   const handlePointerMove = (event: ThreeEvent<PointerEvent>) => {
@@ -221,9 +242,9 @@ export function CarScene() {
         })}
       </group>
 
-      <mesh position={[0, 2, -6]} onPointerMove={clearHoverIfEmpty}>
-        <planeGeometry args={[40, 24]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      <mesh onPointerMove={clearHoverIfEmpty}>
+        <sphereGeometry args={[30, 16, 16]} />
+        <meshBasicMaterial side={THREE.BackSide} transparent opacity={0} depthWrite={false} />
       </mesh>
 
       <Grid
@@ -250,7 +271,7 @@ export function CarScene() {
         target={[0, 0.7, 0]}
         autoRotate={autoRotate}
         autoRotateSpeed={0.4}
-        onStart={() => setAutoRotate(false)}
+        onStart={() => setHasInteracted(true)}
       />
     </>
   );

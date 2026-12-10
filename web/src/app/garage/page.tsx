@@ -60,8 +60,8 @@ export default function GaragePage() {
               <CarStage />
             </div>
             <p className="sr-only">
-              Interactive 3D car. Rotate and zoom with the mouse. The component list has the
-              same information and works with a keyboard.
+              3D car view. The component list has the same information and works with a
+              keyboard.
             </p>
 
             {hovered ? (

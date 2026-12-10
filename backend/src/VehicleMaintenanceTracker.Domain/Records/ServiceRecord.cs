@@ -61,6 +61,90 @@ public sealed class ServiceRecord
         DateTimeOffset now,
         DateOnly today)
     {
+        var (values, errors) = Normalise(details, today);
+
+        if (values is null || errors.Count > 0)
+        {
+            throw new ServiceRecordValidationException(errors);
+        }
+
+        var record = new ServiceRecord
+        {
+            Id = id,
+            VehicleId = vehicleId,
+            PerformedOn = values.PerformedOn,
+            Mileage = values.Mileage,
+            Title = values.Title,
+            Category = values.Category,
+            Cost = values.Cost,
+            Shop = values.Shop,
+            Notes = values.Notes,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+
+        foreach (var key in values.ComponentKeys)
+        {
+            record.Components.Add(new ServiceRecordComponent
+            {
+                ServiceRecordId = id,
+                ComponentKey = key,
+            });
+        }
+
+        return record;
+    }
+
+    /// <summary>
+    /// docs/api.md: PUT replaces the record using the same validation as create.
+    /// The id, vehicle and creation instant stay unchanged; components are
+    /// diffed so unchanged join rows are not deleted and re-inserted.
+    /// </summary>
+    public void Update(ServiceRecordDetails details, DateTimeOffset now, DateOnly today)
+    {
+        var (values, errors) = Normalise(details, today);
+
+        if (values is null || errors.Count > 0)
+        {
+            throw new ServiceRecordValidationException(errors);
+        }
+
+        PerformedOn = values.PerformedOn;
+        Mileage = values.Mileage;
+        Title = values.Title;
+        Category = values.Category;
+        Cost = values.Cost;
+        Shop = values.Shop;
+        Notes = values.Notes;
+        UpdatedAt = now;
+
+        SyncComponents(values.ComponentKeys);
+    }
+
+    private void SyncComponents(IReadOnlyList<string> keys)
+    {
+        var desired = keys.ToHashSet(StringComparer.Ordinal);
+
+        Components.RemoveAll(component => !desired.Contains(component.ComponentKey));
+
+        var existing = Components
+            .Select(component => component.ComponentKey)
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var key in keys.Where(key => !existing.Contains(key)))
+        {
+            Components.Add(new ServiceRecordComponent
+            {
+                ServiceRecordId = Id,
+                ComponentKey = key,
+            });
+        }
+    }
+
+    private static (Normalised? Values, Dictionary<string, string[]> Errors) Normalise(
+        ServiceRecordDetails details,
+        DateOnly today)
+    {
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         var title = TrimToNull(details.Title);
         var shop = TrimToNull(details.Shop);
@@ -146,36 +230,17 @@ public sealed class ServiceRecord
 
         var componentKeys = NormaliseComponents(details.ComponentKeys, errors);
 
-        if (errors.Count > 0)
-        {
-            throw new ServiceRecordValidationException(errors);
-        }
-
-        var record = new ServiceRecord
-        {
-            Id = id,
-            VehicleId = vehicleId,
-            PerformedOn = performedOn,
-            Mileage = mileage,
-            Title = title!,
-            Category = category,
-            Cost = cost,
-            Shop = shop,
-            Notes = notes,
-            CreatedAt = now,
-            UpdatedAt = now,
-        };
-
-        foreach (var key in componentKeys)
-        {
-            record.Components.Add(new ServiceRecordComponent
-            {
-                ServiceRecordId = id,
-                ComponentKey = key,
-            });
-        }
-
-        return record;
+        return errors.Count > 0
+            ? (null, errors)
+            : (new Normalised(
+                performedOn,
+                mileage,
+                title!,
+                category,
+                cost,
+                shop,
+                notes,
+                componentKeys), errors);
     }
 
     private static string? TrimToNull(string? value) =>
@@ -211,4 +276,14 @@ public sealed class ServiceRecord
 
         return result;
     }
+
+    private sealed record Normalised(
+        DateOnly PerformedOn,
+        int Mileage,
+        string Title,
+        RecordCategory Category,
+        decimal Cost,
+        string? Shop,
+        string? Notes,
+        List<string> ComponentKeys);
 }

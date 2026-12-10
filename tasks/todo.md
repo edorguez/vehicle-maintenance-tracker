@@ -211,15 +211,17 @@ ServiceRecord aggregate with components, pagination, filters, deterministic orde
 **Files likely touched:** `Domain/Records`, `Application/Records`, configuration and migration, endpoints, tests
 **Scope:** M · **Model:** `opencode-go/glm-5.3`
 
-## [ ] Task 13: Read, update and delete record API
+## [x] Task 13: Read, update and delete record API
 
 Finish record CRUD and mutation consistency.
 
 **Acceptance criteria:**
-- [ ] Validation matches create
-- [ ] Another user's record returns 404
-- [ ] Updating to higher mileage raises the odometer; lowering or deleting never lowers it
-- [ ] Generated client is regenerated and committed
+- [x] Validation matches create
+- [x] Another user's record returns 404
+- [x] Updating to higher mileage raises the odometer; lowering or deleting never lowers it
+- [x] Generated client is regenerated and committed
+
+**Review fixes:** rate limits now use the browser address forwarded by the Next.js proxy instead of the web container, the safe session check has its own budget, and the web shows a retry instead of treating a failed session check as a sign-out.
 
 **Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`; `pnpm -C web gen:api:check`
 **Dependencies:** 12

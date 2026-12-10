@@ -52,6 +52,27 @@ internal static class ServiceRecordTestClient
             query is null ? Path : $"{Path}?{query}",
             TestContext.Current.CancellationToken);
 
+    public static Task<HttpResponseMessage> GetAsync(HttpClient client, Guid id) =>
+        client.GetAsync($"{Path}/{id}", TestContext.Current.CancellationToken);
+
+    public static Task<HttpResponseMessage> UpdateAsync(
+        HttpClient client,
+        Guid id,
+        IReadOnlyDictionary<string, object?> body) =>
+        client.PutAsJsonAsync($"{Path}/{id}", body, TestContext.Current.CancellationToken);
+
+    public static Task<HttpResponseMessage> DeleteAsync(HttpClient client, Guid id) =>
+        client.DeleteAsync($"{Path}/{id}", TestContext.Current.CancellationToken);
+
+    public static async Task<ServiceRecordDto> CreateAndReadAsync(
+        HttpClient client,
+        params (string Key, object? Value)[] overrides)
+    {
+        using var response = await CreateAsync(client, Body(overrides));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return await ReadRecordAsync(response);
+    }
+
     public static async Task<ServiceRecordDto> ReadRecordAsync(HttpResponseMessage response)
     {
         var record = await response.Content.ReadFromJsonAsync<ServiceRecordDto>(

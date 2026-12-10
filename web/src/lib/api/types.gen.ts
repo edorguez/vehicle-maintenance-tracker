@@ -504,3 +504,100 @@ export type CreateServiceRecordResponses = {
 };
 
 export type CreateServiceRecordResponse = CreateServiceRecordResponses[keyof CreateServiceRecordResponses];
+
+export type DeleteServiceRecordData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/service-records/{id}';
+};
+
+export type DeleteServiceRecordErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type DeleteServiceRecordError = DeleteServiceRecordErrors[keyof DeleteServiceRecordErrors];
+
+export type DeleteServiceRecordResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteServiceRecordResponse = DeleteServiceRecordResponses[keyof DeleteServiceRecordResponses];
+
+export type GetServiceRecordData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/service-records/{id}';
+};
+
+export type GetServiceRecordErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type GetServiceRecordError = GetServiceRecordErrors[keyof GetServiceRecordErrors];
+
+export type GetServiceRecordResponses = {
+    /**
+     * OK
+     */
+    200: ServiceRecordResponse;
+};
+
+export type GetServiceRecordResponse = GetServiceRecordResponses[keyof GetServiceRecordResponses];
+
+export type UpdateServiceRecordData = {
+    body: CreateServiceRecordRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/service-records/{id}';
+};
+
+export type UpdateServiceRecordErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type UpdateServiceRecordError = UpdateServiceRecordErrors[keyof UpdateServiceRecordErrors];
+
+export type UpdateServiceRecordResponses = {
+    /**
+     * OK
+     */
+    200: ServiceRecordResponse;
+};
+
+export type UpdateServiceRecordResponse = UpdateServiceRecordResponses[keyof UpdateServiceRecordResponses];

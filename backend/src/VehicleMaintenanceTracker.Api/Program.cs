@@ -44,6 +44,9 @@ builder.Services.AddScoped<UpdateOdometer>();
 builder.Services.AddScoped<IServiceRecordRepository, ServiceRecordRepository>();
 builder.Services.AddScoped<CreateServiceRecord>();
 builder.Services.AddScoped<ListServiceRecords>();
+builder.Services.AddScoped<GetServiceRecord>();
+builder.Services.AddScoped<UpdateServiceRecord>();
+builder.Services.AddScoped<DeleteServiceRecord>();
 
 builder.Services.AddAuthorization();
 
@@ -111,6 +114,24 @@ builder.Services.AddRateLimiter(options =>
             {
                 AutoReplenishment = true,
                 PermitLimit = auth.PermitLimit,
+                QueueLimit = 0,
+                Window = auth.Window,
+            });
+    });
+
+    options.AddPolicy(AuthRateLimitingOptions.SessionPolicyName, httpContext =>
+    {
+        var auth = httpContext.RequestServices
+            .GetRequiredService<IOptions<AuthRateLimitingOptions>>().Value;
+
+        // Safe session checks get their own larger budget, so a page load can
+        // never exhaust the credential limit that guards sign-in.
+        return RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                AutoReplenishment = true,
+                PermitLimit = auth.SessionPermitLimit,
                 QueueLimit = 0,
                 Window = auth.Window,
             });

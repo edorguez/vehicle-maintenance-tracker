@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateServiceRecordData, CreateServiceRecordErrors, CreateServiceRecordResponses, CreateVehicleData, CreateVehicleErrors, CreateVehicleResponses, DemoSignInData, DemoSignInErrors, DemoSignInResponses, GetCatalogData, GetCatalogErrors, GetCatalogResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetStatusData, GetStatusResponses, GetVehicleData, GetVehicleErrors, GetVehicleResponses, ListServiceRecordsData, ListServiceRecordsErrors, ListServiceRecordsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, UpdateOdometerData, UpdateOdometerErrors, UpdateOdometerResponses, UpdateVehicleData, UpdateVehicleErrors, UpdateVehicleResponses } from './types.gen';
+import type { CreateServiceRecordData, CreateServiceRecordErrors, CreateServiceRecordResponses, CreateVehicleData, CreateVehicleErrors, CreateVehicleResponses, DeleteServiceRecordData, DeleteServiceRecordErrors, DeleteServiceRecordResponses, DemoSignInData, DemoSignInErrors, DemoSignInResponses, GetCatalogData, GetCatalogErrors, GetCatalogResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetServiceRecordData, GetServiceRecordErrors, GetServiceRecordResponses, GetStatusData, GetStatusResponses, GetVehicleData, GetVehicleErrors, GetVehicleResponses, ListServiceRecordsData, ListServiceRecordsErrors, ListServiceRecordsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, UpdateOdometerData, UpdateOdometerErrors, UpdateOdometerResponses, UpdateServiceRecordData, UpdateServiceRecordErrors, UpdateServiceRecordResponses, UpdateVehicleData, UpdateVehicleErrors, UpdateVehicleResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -120,6 +120,28 @@ export const listServiceRecords = <ThrowOnError extends boolean = false>(options
  */
 export const createServiceRecord = <ThrowOnError extends boolean = false>(options: Options<CreateServiceRecordData, ThrowOnError>): RequestResult<CreateServiceRecordResponses, CreateServiceRecordErrors, ThrowOnError> => (options.client ?? client).post<CreateServiceRecordResponses, CreateServiceRecordErrors, ThrowOnError>({
     url: '/api/v1/service-records',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete one service record
+ */
+export const deleteServiceRecord = <ThrowOnError extends boolean = false>(options: Options<DeleteServiceRecordData, ThrowOnError>): RequestResult<DeleteServiceRecordResponses, DeleteServiceRecordErrors, ThrowOnError> => (options.client ?? client).delete<DeleteServiceRecordResponses, DeleteServiceRecordErrors, ThrowOnError>({ url: '/api/v1/service-records/{id}', ...options });
+
+/**
+ * Return one service record
+ */
+export const getServiceRecord = <ThrowOnError extends boolean = false>(options: Options<GetServiceRecordData, ThrowOnError>): RequestResult<GetServiceRecordResponses, GetServiceRecordErrors, ThrowOnError> => (options.client ?? client).get<GetServiceRecordResponses, GetServiceRecordErrors, ThrowOnError>({ url: '/api/v1/service-records/{id}', ...options });
+
+/**
+ * Replace one service record
+ */
+export const updateServiceRecord = <ThrowOnError extends boolean = false>(options: Options<UpdateServiceRecordData, ThrowOnError>): RequestResult<UpdateServiceRecordResponses, UpdateServiceRecordErrors, ThrowOnError> => (options.client ?? client).put<UpdateServiceRecordResponses, UpdateServiceRecordErrors, ThrowOnError>({
+    url: '/api/v1/service-records/{id}',
     ...options,
     headers: {
         'Content-Type': 'application/json',

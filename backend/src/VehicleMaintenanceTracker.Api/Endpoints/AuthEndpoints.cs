@@ -51,6 +51,7 @@ public static class AuthEndpoints
             .WithName("Logout")
             .WithSummary("Clear the auth cookie")
             .RequireAuthorization()
+            .RequireRateLimiting(AuthRateLimitingOptions.PolicyName)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
@@ -58,6 +59,7 @@ public static class AuthEndpoints
             .WithName("GetCurrentUser")
             .WithSummary("Return the signed-in account")
             .RequireAuthorization()
+            .RequireRateLimiting(AuthRateLimitingOptions.SessionPolicyName)
             .Produces<AuthUserResponse>()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 

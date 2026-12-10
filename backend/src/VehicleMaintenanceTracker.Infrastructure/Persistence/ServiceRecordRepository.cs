@@ -42,6 +42,54 @@ public sealed class ServiceRecordRepository(VehicleMaintenanceTrackerDbContext c
         await transaction.CommitAsync(cancellationToken);
     }
 
+    public Task<ServiceRecord?> FindForVehicleAsync(
+        Guid vehicleId,
+        Guid recordId,
+        CancellationToken cancellationToken) =>
+        context.ServiceRecords
+            .Include(record => record.Components)
+            .SingleOrDefaultAsync(
+                record => record.Id == recordId && record.VehicleId == vehicleId,
+                cancellationToken);
+
+    public async Task UpdateAndRaiseOdometerAsync(
+        ServiceRecord record,
+        Guid vehicleId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        // The record change and the odometer update commit together, so a
+        // record can never exist without its reading being reflected.
+        await using var transaction = await context.Database.BeginTransactionAsync(
+            cancellationToken);
+
+        await context.SaveChangesAsync(cancellationToken);
+
+        await context.Vehicles
+            .Where(vehicle => vehicle.Id == vehicleId)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(
+                        vehicle => vehicle.CurrentMileage,
+                        vehicle => vehicle.CurrentMileage >= record.Mileage
+                            ? vehicle.CurrentMileage
+                            : record.Mileage)
+                    .SetProperty(
+                        vehicle => vehicle.UpdatedAt,
+                        vehicle => vehicle.CurrentMileage >= record.Mileage
+                            ? vehicle.UpdatedAt
+                            : now),
+                cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task DeleteAsync(ServiceRecord record, CancellationToken cancellationToken)
+    {
+        context.ServiceRecords.Remove(record);
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<ServiceRecordPage> ListForVehicleAsync(
         Guid vehicleId,
         ServiceRecordFilter filter,

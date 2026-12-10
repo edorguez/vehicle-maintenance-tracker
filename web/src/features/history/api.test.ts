@@ -1,7 +1,15 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "@/lib/api-client";
-import { createRecord, loadCatalog, updateRecord } from "./api";
+import {
+  createRecord,
+  deleteRecord,
+  loadCatalog,
+  loadRecords,
+  updateRecord,
+  type RecordPage,
+} from "./api";
+import { emptyFilters } from "./filters";
 
 // The generated client needs an absolute base URL outside a browser.
 apiClient.setConfig({ baseUrl: "http://web.local" });
@@ -30,6 +38,8 @@ const body = {
   notes: null,
   componentKeys: ["tires", "steering"],
 };
+
+const page: RecordPage = { items: [record], page: 1, pageSize: 20, total: 1 };
 
 const fetchMock = vi.fn();
 
@@ -118,5 +128,88 @@ describe("loadCatalog", () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
 
     await expect(loadCatalog()).rejects.toThrow("catalog");
+  });
+});
+
+describe("loadRecords", () => {
+  it("asks for one page of the current filters", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(page));
+
+    await loadRecords({
+      component: "tires",
+      category: "Repair",
+      from: "2026-01-01",
+      to: "2026-12-31",
+      page: 2,
+    });
+
+    const url = new URL(requestAt().url);
+
+    expect(url.pathname).toBe("/api/v1/service-records");
+    expect(url.searchParams.get("component")).toBe("tires");
+    expect(url.searchParams.get("category")).toBe("Repair");
+    expect(url.searchParams.get("from")).toBe("2026-01-01");
+    expect(url.searchParams.get("to")).toBe("2026-12-31");
+    expect(url.searchParams.get("page")).toBe("2");
+    expect(url.searchParams.get("pageSize")).toBe("20");
+  });
+
+  it("omits filters that are not set", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(page));
+
+    await loadRecords(emptyFilters);
+
+    const url = new URL(requestAt().url);
+
+    expect(url.searchParams.has("component")).toBe(false);
+    expect(url.searchParams.has("category")).toBe(false);
+    expect(url.searchParams.has("from")).toBe(false);
+    expect(url.searchParams.has("to")).toBe(false);
+    expect(url.searchParams.get("page")).toBe("1");
+  });
+
+  it("returns the page", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(page));
+
+    await expect(loadRecords(emptyFilters)).resolves.toEqual(page);
+  });
+
+  it("throws the API's reason so a rejected filter is explainable", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ title: "Validation failed", status: 400, detail: "Unknown component key." }, 400),
+    );
+
+    await expect(loadRecords({ ...emptyFilters, component: "nope" })).rejects.toThrow(
+      "Unknown component key.",
+    );
+  });
+
+  it("never turns a failed request into an empty page", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
+
+    await expect(loadRecords(emptyFilters)).rejects.toThrow("history");
+  });
+});
+
+describe("deleteRecord", () => {
+  it("deletes the record through the generated client", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await expect(deleteRecord(record.id)).resolves.toEqual({ ok: true });
+
+    const request = requestAt();
+    expect(request.method).toBe("DELETE");
+    expect(request.url).toBe(`http://web.local/api/v1/service-records/${record.id}`);
+  });
+
+  it("returns the problem when another user's record is not found", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ title: "Not Found", status: 404, detail: "No such record." }, 404),
+    );
+
+    await expect(deleteRecord("019b0000-0000-7000-8000-000000000099")).resolves.toMatchObject({
+      ok: false,
+      problem: { message: "No such record." },
+    });
   });
 });

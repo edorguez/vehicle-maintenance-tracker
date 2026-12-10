@@ -243,15 +243,15 @@ Drawer or dialog available on every authenticated vehicle route, for create and 
 **Files likely touched:** `features/history/log-service-form.tsx`, schema, shell integration
 **Scope:** M · **Model:** `opencode-go/glm-5.3`
 
-## [ ] Task 15: History screen
+## [x] Task 15: History screen
 
 Timeline with filters, edit and delete.
 
 **Acceptance criteria:**
-- [ ] Filters work and survive reload via the URL
-- [ ] Delete asks for confirmation
-- [ ] Loading, empty and error states
-- [ ] Edit/delete updates health and totals
+- [x] Filters work and survive reload via the URL
+- [x] Delete asks for confirmation
+- [x] Loading, empty and error states
+- [x] Edit/delete updates health and totals
 
 **Verification:** Component test; manual flow; `pnpm -C web test`
 **Dependencies:** 13, 14

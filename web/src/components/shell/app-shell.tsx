@@ -11,8 +11,11 @@ import { loadVehicle, updateOdometer, type VehicleResult } from "@/features/vehi
 import { queryKeys } from "@/lib/query-keys";
 import { Odometer } from "./odometer";
 
-// Routes join the nav as their screens land (history, costs, paperwork, settings).
-const NAV_ITEMS = [{ href: "/garage", label: "Garage" }];
+// Routes join the nav as their screens land (costs, paperwork, settings).
+const NAV_ITEMS = [
+  { href: "/garage", label: "Garage" },
+  { href: "/history", label: "History" },
+];
 
 /** DESIGN.md header: brand, nav, current mileage, Log service and sign-out. */
 export function AppShell({ children }: { children: ReactNode }) {

@@ -313,15 +313,15 @@ Rows with bars for parts, tank gauges for fluids, untracked rows, needs-attentio
 **Files likely touched:** `features/garage/panel/*`, `web/src/app/garage/page.tsx`
 **Scope:** M · **Model:** `opencode-go/glm-5.3`
 
-## [ ] Task 19: Wire the 3D car to live data
+## [x] Task 19: Wire the 3D car to live data
 
 Replace the fixture; sync hover and selection between the car, list and untracked parts; camera focus.
 
 **Acceptance criteria:**
-- [ ] Car colors and untracked emphasis match the list
-- [ ] Hover and select work in both directions
-- [ ] No-WebGL fallback shows the panel and history
-- [ ] Component attention opens the drawer
+- [x] Car colors and untracked emphasis match the list
+- [x] Hover and select work in both directions
+- [x] No-WebGL fallback shows the panel and history
+- [x] Component attention opens the drawer
 
 **Verification:** Manual check with WebGL disabled once; screenshots
 **Dependencies:** 5, 18

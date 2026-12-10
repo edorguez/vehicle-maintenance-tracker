@@ -60,7 +60,9 @@ const record = {
   updatedAt: "2026-12-08T17:00:00Z",
 };
 
-function renderForm(props: { record?: typeof record } = {}) {
+function renderForm(
+  props: { record?: typeof record; defaultComponentKeys?: string[] } = {},
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const onOpenChange = vi.fn();
 
@@ -108,6 +110,13 @@ describe("LogServiceForm", () => {
     expect(components.getByText("Fluids")).toBeInTheDocument();
     expect(components.getByText("Other")).toBeInTheDocument();
     expect(components.getByLabelText("Seats")).toBeInTheDocument();
+  });
+
+  it("starts with the component the drawer sent already ticked", async () => {
+    renderForm({ defaultComponentKeys: ["tires"] });
+
+    expect(await screen.findByLabelText("Tires and wheels")).toBeChecked();
+    expect(screen.getByLabelText("Engine oil")).not.toBeChecked();
   });
 
   it("blocks a blank title before calling the API", async () => {

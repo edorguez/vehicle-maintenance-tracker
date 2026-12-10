@@ -99,25 +99,35 @@ async function tabTo(page, wanted, max = 60) {
   );
 }
 
-/** Waits until the focused control's name contains `name` (focus restore). */
-async function waitForFocus(page, name, timeout = 2000) {
-  await page.waitForFunction(
-    (wanted) => {
-      const element = document.activeElement;
+/**
+ * Waits until focus is on this exact element, then passes. Identity, not a
+ * label substring: `<body>` contains every label on the page, so a substring
+ * match would pass while focus had fallen out of the restored control.
+ */
+async function expectFocused(page, locator, message, timeout = 2000) {
+  const node = await locator.elementHandle();
 
-      if (!(element instanceof HTMLElement)) {
-        return false;
-      }
+  if (node === null) {
+    throw new Error(`${message}: the expected control is not in the page.`);
+  }
 
-      const label = element.getAttribute("aria-label") ?? element.textContent ?? "";
+  try {
+    await page.waitForFunction(
+      (target) => document.activeElement === target,
+      node,
+      { timeout },
+    );
+  } catch {
+    const active = await activeElement(page);
+    const where =
+      active === null
+        ? "no element"
+        : `${active.tag}${active.id === "" ? "" : `#${active.id}`} "${active.name.slice(0, 60)}"`;
 
-      return label.includes(wanted);
-    },
-    name,
-    { timeout },
-  );
+    throw new Error(`${message}: focus is on ${where}, not the expected control.`);
+  }
 
-  return activeElement(page);
+  check(true, message);
 }
 
 async function press(page, locator) {
@@ -210,9 +220,9 @@ async function main() {
     await page
       .locator("#component-drawer-heading")
       .waitFor({ state: "detached" });
-    const drawerRestored = await waitForFocus(page, "Tires and wheels");
-    check(
-      drawerRestored !== null,
+    await expectFocused(
+      page,
+      tireRow,
       "Escape closes the drawer and restores focus to its row",
     );
 
@@ -241,9 +251,9 @@ async function main() {
     await page
       .locator("#component-drawer-heading")
       .waitFor({ state: "detached" });
-    const drawerRestoredAfterSave = await waitForFocus(page, "Tires and wheels");
-    check(
-      drawerRestoredAfterSave !== null,
+    await expectFocused(
+      page,
+      tireRow,
       "Escape closes the drawer after the save and restores focus to its row",
     );
 
@@ -315,15 +325,16 @@ async function main() {
       "a paperwork action names its renewal's expiry date",
     );
 
-    await press(page, page.getByRole("button", { name: "Add paperwork" }));
+    const addPaperwork = page.getByRole("button", { name: "Add paperwork" });
+    await press(page, addPaperwork);
     const paperworkDialog = page.getByRole("dialog");
     await paperworkDialog.waitFor();
     await keepsFocusInside(page, "inDialog", 10);
     await page.keyboard.press("Escape");
     await paperworkDialog.waitFor({ state: "detached" });
-    const paperworkRestored = await waitForFocus(page, "Add paperwork");
-    check(
-      paperworkRestored !== null,
+    await expectFocused(
+      page,
+      addPaperwork,
       "Escape closes Add paperwork and restores focus to its trigger",
     );
 

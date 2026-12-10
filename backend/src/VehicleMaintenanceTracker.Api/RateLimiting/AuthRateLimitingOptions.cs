@@ -1,24 +1,24 @@
 namespace VehicleMaintenanceTracker.Api.RateLimiting;
 
 /// <summary>
-/// Limits authentication requests per client IP. Lockout already caps guesses
-/// per account; this cap bounds the work one client can cause across accounts.
-/// Values come from <c>Auth:RateLimiting</c> so tests can lower the limit.
+/// Authentication limits. Credential attempts are keyed per account because the
+/// Next.js proxy cannot supply a client address a caller cannot forge; a
+/// process-wide budget bounds the total work. Values come from
+/// <c>Auth:RateLimiting</c> so tests can lower the limit.
 /// </summary>
 public sealed class AuthRateLimitingOptions
 {
     public const string SectionName = "Auth:RateLimiting";
-    public const string PolicyName = "auth";
-    public const string SessionPolicyName = "auth-session";
+    public const string GlobalPolicyName = "auth-global";
 
-    /// <summary>Requests allowed per client IP in one window.</summary>
+    /// <summary>Credential attempts allowed per account (email) in one window.</summary>
     public int PermitLimit { get; set; } = 10;
 
     /// <summary>
-    /// Larger budget for the safe session check. It runs on navigation, so it
-    /// must not be able to exhaust the credential budget that guards sign-in.
+    /// Process-wide budget for auth requests. It bounds credential stuffing
+    /// across many accounts and keeps session checks off the per-account limit.
     /// </summary>
-    public int SessionPermitLimit { get; set; } = 120;
+    public int GlobalPermitLimit { get; set; } = 120;
 
     /// <summary>Length of the fixed window.</summary>
     public TimeSpan Window { get; set; } = TimeSpan.FromMinutes(1);

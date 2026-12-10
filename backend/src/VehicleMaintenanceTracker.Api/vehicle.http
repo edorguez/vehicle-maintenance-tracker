@@ -44,3 +44,19 @@ X-CSRF: {{csrf}}
   "vin": "1ABCDE4EF5GH67890",
   "notes": "Commutes 40 miles a day"
 }
+
+### Read the calculated health and Needs attention list
+GET {{baseUrl}}/api/v1/vehicle/health
+
+### Report a problem on a tracked component
+POST {{baseUrl}}/api/v1/vehicle/components/suspension/issues
+Content-Type: application/json
+X-CSRF: {{csrf}}
+
+{
+  "note": "Knocking noise from the front left over bumps"
+}
+
+### Delete an issue (copy the id from the response above)
+DELETE {{baseUrl}}/api/v1/vehicle/issues/019b0000-0000-7000-8000-000000000000
+X-CSRF: {{csrf}}

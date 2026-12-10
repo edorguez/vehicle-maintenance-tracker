@@ -4,6 +4,13 @@ export type ClientOptions = {
     baseUrl: 'http://localhost:8080' | (string & {});
 };
 
+export type AttentionItemResponse = {
+    kind: string;
+    key: string;
+    label: string;
+    status: string;
+};
+
 export type AuthUserResponse = {
     id: string;
     email: string;
@@ -22,6 +29,23 @@ export type CatalogComponentResponse = {
 
 export type CatalogResponse = {
     items: Array<CatalogComponentResponse>;
+};
+
+export type ComponentHealthResponse = {
+    key: string;
+    name: string;
+    group: string;
+    status: null | string;
+    lifeRemaining: null | number | string;
+    lastServicedOn: null | string;
+    lastServicedMileage: null | number | string;
+    dueOn: null | string;
+    dueAtMileage: null | number | string;
+    intervalMiles: null | number | string;
+    intervalMonths: null | number | string;
+    isCustomInterval: boolean;
+    totalSpent: number | string;
+    openIssue: null | IssueResponse;
 };
 
 export type CreateServiceRecordRequest = {
@@ -46,6 +70,21 @@ export type CreateVehicleRequest = {
     notes?: null | string;
 };
 
+export type HealthResponse = {
+    currentMileage: number | string;
+    summary: HealthSummaryResponse;
+    components: Array<ComponentHealthResponse>;
+    attention: Array<AttentionItemResponse>;
+};
+
+export type HealthSummaryResponse = {
+    good: number | string;
+    dueSoon: number | string;
+    overdue: number | string;
+    needsRepair: number | string;
+    noData: number | string;
+};
+
 export type HttpValidationProblemDetails = {
     type?: null | string;
     title?: null | string;
@@ -55,6 +94,14 @@ export type HttpValidationProblemDetails = {
     errors?: {
         [key: string]: Array<string>;
     };
+};
+
+export type IssueResponse = {
+    id: string;
+    componentKey: string;
+    note: string;
+    reportedOn: string;
+    createdAt: string;
 };
 
 export type LoginRequest = {
@@ -74,6 +121,10 @@ export type RegisterRequest = {
     displayName: string;
     email: string;
     password: string;
+};
+
+export type ReportIssueRequest = {
+    note?: null | string;
 };
 
 export type ServiceRecordPageResponse = {
@@ -187,6 +238,10 @@ export type RegisterAccountErrors = {
      * Conflict
      */
     409: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
 };
 
 export type RegisterAccountError = RegisterAccountErrors[keyof RegisterAccountErrors];
@@ -216,6 +271,10 @@ export type LoginErrors = {
      * Unauthorized
      */
     401: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
 };
 
 export type LoginError = LoginErrors[keyof LoginErrors];
@@ -241,6 +300,10 @@ export type DemoSignInErrors = {
      * Not Found
      */
     404: ProblemDetails;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetails;
 };
 
 export type DemoSignInError = DemoSignInErrors[keyof DemoSignInErrors];
@@ -601,3 +664,102 @@ export type UpdateServiceRecordResponses = {
 };
 
 export type UpdateServiceRecordResponse = UpdateServiceRecordResponses[keyof UpdateServiceRecordResponses];
+
+export type GetVehicleHealthData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/vehicle/health';
+};
+
+export type GetVehicleHealthErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type GetVehicleHealthError = GetVehicleHealthErrors[keyof GetVehicleHealthErrors];
+
+export type GetVehicleHealthResponses = {
+    /**
+     * OK
+     */
+    200: HealthResponse;
+};
+
+export type GetVehicleHealthResponse = GetVehicleHealthResponses[keyof GetVehicleHealthResponses];
+
+export type ReportComponentIssueData = {
+    body: ReportIssueRequest;
+    path: {
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/vehicle/components/{key}/issues';
+};
+
+export type ReportComponentIssueErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+};
+
+export type ReportComponentIssueError = ReportComponentIssueErrors[keyof ReportComponentIssueErrors];
+
+export type ReportComponentIssueResponses = {
+    /**
+     * Created
+     */
+    201: IssueResponse;
+};
+
+export type ReportComponentIssueResponse = ReportComponentIssueResponses[keyof ReportComponentIssueResponses];
+
+export type DeleteComponentIssueData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/vehicle/issues/{id}';
+};
+
+export type DeleteComponentIssueErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type DeleteComponentIssueError = DeleteComponentIssueErrors[keyof DeleteComponentIssueErrors];
+
+export type DeleteComponentIssueResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteComponentIssueResponse = DeleteComponentIssueResponses[keyof DeleteComponentIssueResponses];

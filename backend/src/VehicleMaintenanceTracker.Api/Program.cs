@@ -1,9 +1,7 @@
 using System.Globalization;
-using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +11,7 @@ using VehicleMaintenanceTracker.Api.Endpoints;
 using VehicleMaintenanceTracker.Api.Health;
 using VehicleMaintenanceTracker.Api.Middleware;
 using VehicleMaintenanceTracker.Api.RateLimiting;
+using VehicleMaintenanceTracker.Application.Health;
 using VehicleMaintenanceTracker.Application.Records;
 using VehicleMaintenanceTracker.Application.Vehicles;
 using VehicleMaintenanceTracker.Infrastructure.Identity;
@@ -47,6 +46,10 @@ builder.Services.AddScoped<ListServiceRecords>();
 builder.Services.AddScoped<GetServiceRecord>();
 builder.Services.AddScoped<UpdateServiceRecord>();
 builder.Services.AddScoped<DeleteServiceRecord>();
+builder.Services.AddScoped<IVehicleHealthRepository, VehicleHealthRepository>();
+builder.Services.AddScoped<GetVehicleHealth>();
+builder.Services.AddScoped<ReportComponentIssue>();
+builder.Services.AddScoped<DeleteComponentIssue>();
 
 builder.Services.AddAuthorization();
 
@@ -85,14 +88,9 @@ builder.Services.ConfigureApplicationCookie(options =>
 builder.Services.Configure<AuthRateLimitingOptions>(
     builder.Configuration.GetSection(AuthRateLimitingOptions.SectionName));
 
-// Browsers reach the API through the web rewrite, so the connection address is the
-// web container. Next.js sets X-Forwarded-For; trust that one hop and nothing else.
-// Loopback stays in the default trust list for local `dotnet run` calls.
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
-{
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("172.16.0.0"), 12));
-});
+// Credential attempts are limited per account in AuthAttemptLimiter; the
+// Next.js proxy does not provide a trustworthy client address.
+builder.Services.AddSingleton<AuthAttemptLimiter>();
 
 // SPEC.md: the demo account is seeded only where Demo__Enabled=true.
 builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection(DemoOptions.SectionName));
@@ -102,36 +100,20 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-    options.AddPolicy(AuthRateLimitingOptions.PolicyName, httpContext =>
+    options.AddPolicy(AuthRateLimitingOptions.GlobalPolicyName, httpContext =>
     {
         var auth = httpContext.RequestServices
             .GetRequiredService<IOptions<AuthRateLimitingOptions>>().Value;
 
-        // Partition on the client IP only: a path would be an unbounded, attacker-chosen key.
+        // The proxy connection is shared by every browser, and a client can forge
+        // X-Forwarded-For, so this budget is process-wide rather than per client.
+        // AuthAttemptLimiter still enforces the per-account limit.
         return RateLimitPartition.GetFixedWindowLimiter(
-            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            "auth",
             _ => new FixedWindowRateLimiterOptions
             {
                 AutoReplenishment = true,
-                PermitLimit = auth.PermitLimit,
-                QueueLimit = 0,
-                Window = auth.Window,
-            });
-    });
-
-    options.AddPolicy(AuthRateLimitingOptions.SessionPolicyName, httpContext =>
-    {
-        var auth = httpContext.RequestServices
-            .GetRequiredService<IOptions<AuthRateLimitingOptions>>().Value;
-
-        // Safe session checks get their own larger budget, so a page load can
-        // never exhaust the credential limit that guards sign-in.
-        return RateLimitPartition.GetFixedWindowLimiter(
-            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                AutoReplenishment = true,
-                PermitLimit = auth.SessionPermitLimit,
+                PermitLimit = auth.GlobalPermitLimit,
                 QueueLimit = 0,
                 Window = auth.Window,
             });
@@ -187,9 +169,6 @@ if (app.Configuration.GetValue("Database:MigrateOnStartup", defaultValue: true))
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-// Resolve the browser address before the rate limiter partitions on it.
-app.UseForwardedHeaders();
-
 // Runs before rate limiting so a rejected request cannot consume a permit.
 app.UseMiddleware<CsrfHeaderMiddleware>();
 
@@ -216,6 +195,7 @@ app.MapAuthEndpoints();
 app.MapCatalogEndpoints();
 app.MapVehicleEndpoints();
 app.MapServiceRecordEndpoints();
+app.MapHealthEndpoints();
 
 app.Run();
 

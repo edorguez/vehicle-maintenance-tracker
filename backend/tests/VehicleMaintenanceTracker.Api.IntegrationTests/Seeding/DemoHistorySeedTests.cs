@@ -4,6 +4,7 @@ using Npgsql;
 using VehicleMaintenanceTracker.Api.IntegrationTests.Auth;
 using VehicleMaintenanceTracker.Api.IntegrationTests.Health;
 using VehicleMaintenanceTracker.Api.IntegrationTests.Records;
+using VehicleMaintenanceTracker.Api.IntegrationTests.Renewals;
 using VehicleMaintenanceTracker.Api.IntegrationTests.Stats;
 using VehicleMaintenanceTracker.Api.IntegrationTests.Vehicles;
 using VehicleMaintenanceTracker.Infrastructure.Seeding;
@@ -94,6 +95,57 @@ public sealed class DemoHistorySeedTests(AuthDatabaseFixture database)
     }
 
     [Fact]
+    public async Task Startup_SeedsTheDocumentedRenewalsAndTheirAttentionEntries()
+    {
+        var connectionString = await CreateFreshDatabaseAsync();
+        using var factory = new TestApiFactory(connectionString, database.KeysPath);
+        _ = factory.Services;
+
+        using var client = AuthTestClient.Create(factory);
+        using (var signIn = await AuthTestClient.DemoSignInAsync(client))
+        {
+            Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
+        }
+
+        using var renewalsResponse = await RenewalTestClient.ListAsync(client);
+        var renewals = await RenewalTestClient.ReadListAsync(renewalsResponse);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        // docs/domain.md: Insurance in 21 days, Registration in 210, Inspection
+        // 10 days ago, listed soonest expiry first.
+        Assert.Equal(
+            [("Inspection", -10, "Overdue"), ("Insurance", 21, "DueSoon"), ("Registration", 210, "Good")],
+            renewals.Items
+                .Select(renewal => (
+                    renewal.Type,
+                    renewal.ExpiresOn.DayNumber - today.DayNumber,
+                    renewal.Status))
+                .ToArray());
+
+        using var healthResponse = await HealthApiTestClient.GetHealthAsync(client);
+        var health = await HealthApiTestClient.ReadHealthAsync(healthResponse);
+        var attention = health.Attention.ToList();
+        var inspection = attention.FindIndex(
+            entry => entry.Kind == "renewal" && entry.Label == "Inspection");
+        var insurance = attention.FindIndex(
+            entry => entry.Kind == "renewal" && entry.Label == "Insurance");
+
+        // Overdue components come before the expired Inspection renewal, and
+        // Due soon components before the Insurance renewal that is due soon.
+        Assert.True(inspection > 0);
+        Assert.True(attention[..inspection].All(entry => entry.Kind == "component"));
+        Assert.DoesNotContain(attention[..inspection], entry => entry.Status == "DueSoon");
+        Assert.Equal("Overdue", attention[inspection].Status);
+        Assert.True(insurance > inspection);
+        Assert.True(attention[(inspection + 1)..insurance].All(entry => entry.Kind == "component" && entry.Status == "DueSoon"));
+        Assert.Equal("DueSoon", attention[insurance].Status);
+
+        // A Good renewal never appears in the attention list.
+        Assert.DoesNotContain(health.Attention, entry => entry.Label == "Registration");
+        Assert.Equal(new HealthSummaryDto(7, 2, 2, 1, 1), health.Summary);
+    }
+
+    [Fact]
     public async Task SeedingAgain_DoesNotDuplicateOrResurrectDeletedRecords()
     {
         var connectionString = await CreateFreshDatabaseAsync();
@@ -123,6 +175,13 @@ public sealed class DemoHistorySeedTests(AuthDatabaseFixture database)
             Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         }
 
+        var renewals = await RenewalTestClient.ListRenewalsAsync(client);
+        Assert.Equal(3, renewals.Count);
+        using (var deletedRenewal = await RenewalTestClient.DeleteAsync(client, renewals[0].Id))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, deletedRenewal.StatusCode);
+        }
+
         await SeedAgainAsync(factory);
 
         using var afterDeleteResponse = await ServiceRecordTestClient.ListAsync(
@@ -131,6 +190,9 @@ public sealed class DemoHistorySeedTests(AuthDatabaseFixture database)
 
         // The car still exists, so the seeder must not recreate the deleted record.
         Assert.Equal(9, afterDelete.Total);
+
+        // Nor the renewal the demo user deleted: three seeded, two remain.
+        Assert.Equal(2, (await RenewalTestClient.ListRenewalsAsync(client)).Count);
     }
 
     [Fact]

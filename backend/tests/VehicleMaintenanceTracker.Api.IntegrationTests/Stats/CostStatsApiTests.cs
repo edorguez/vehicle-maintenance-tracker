@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using VehicleMaintenanceTracker.Api.IntegrationTests.Auth;
 using VehicleMaintenanceTracker.Api.IntegrationTests.Records;
+using VehicleMaintenanceTracker.Api.IntegrationTests.Renewals;
 using VehicleMaintenanceTracker.Api.IntegrationTests.Vehicles;
 using VehicleMaintenanceTracker.Infrastructure.Persistence;
 
@@ -109,6 +110,35 @@ public sealed class CostStatsApiTests(AuthDatabaseFixture database)
         Assert.Equal(30m, stats.TotalAllTime);
         Assert.Equal(30m, stats.TotalLast12Months);
         Assert.Equal(3, stats.RecordCount);
+    }
+
+    /// <summary>
+    /// docs/api.md: renewal costs are excluded from CostStats. Only service
+    /// records contribute, even when renewals with costs exist on the same vehicle.
+    /// </summary>
+    [Fact]
+    public async Task GetCosts_ExcludesRenewalCosts()
+    {
+        using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+        await ServiceRecordTestClient.RegisterWithVehicleAsync(client, "stats-renewals");
+
+        await CreateAsync(client, cost: 100m, category: "Maintenance");
+
+        using (var renewal = await RenewalTestClient.CreateAsync(
+            client, RenewalTestClient.Body(("cost", 720.00m))))
+        {
+            Assert.Equal(HttpStatusCode.Created, renewal.StatusCode);
+        }
+
+        using var response = await CostStatsTestClient.GetAsync(client);
+
+        var stats = await CostStatsTestClient.ReadAsync(response);
+
+        Assert.Equal(100m, stats.TotalAllTime);
+        Assert.Equal(100m, stats.TotalLast12Months);
+        Assert.Equal(1, stats.RecordCount);
     }
 
     [Fact]

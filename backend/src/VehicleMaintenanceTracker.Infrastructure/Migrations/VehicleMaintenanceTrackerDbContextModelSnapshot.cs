@@ -16,7 +16,7 @@ partial class VehicleMaintenanceTrackerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210153618_AddIntervalOverrides";
+    public override string LastMigrationId => "20261210164024_AddRenewals";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -228,6 +228,58 @@ partial class VehicleMaintenanceTrackerDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_service_record_components_component_key");
 
                 b.ToTable("service_record_components");
+            });
+
+        modelBuilder.Entity("VehicleMaintenanceTracker.Domain.Renewals.Renewal", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal?>("Cost")
+                    .HasPrecision(10, 2)
+                    .HasColumnType("numeric(10,2)")
+                    .HasColumnName("cost");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateOnly>("ExpiresOn")
+                    .HasColumnType("date")
+                    .HasColumnName("expires_on");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("notes");
+
+                b.Property<string>("Provider")
+                    .HasMaxLength(160)
+                    .HasColumnType("character varying(160)")
+                    .HasColumnName("provider");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("type");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid>("VehicleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("vehicle_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_renewals");
+
+                b.HasIndex("VehicleId", "ExpiresOn")
+                    .HasDatabaseName("ix_renewals_vehicle_id_expires_on");
+
+                b.ToTable("renewals");
             });
 
         modelBuilder.Entity("VehicleMaintenanceTracker.Domain.Vehicles.IntervalOverride", b =>
@@ -468,6 +520,16 @@ partial class VehicleMaintenanceTrackerDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_service_record_components_service_records_service_record_id");
+            });
+
+        modelBuilder.Entity("VehicleMaintenanceTracker.Domain.Renewals.Renewal", b =>
+            {
+                b.HasOne("VehicleMaintenanceTracker.Domain.Vehicles.Vehicle", null)
+                    .WithMany()
+                    .HasForeignKey("VehicleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_renewals_vehicles_vehicle_id");
             });
 
         modelBuilder.Entity("VehicleMaintenanceTracker.Domain.Vehicles.IntervalOverride", b =>

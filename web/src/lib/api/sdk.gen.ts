@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateServiceRecordData, CreateServiceRecordErrors, CreateServiceRecordResponses, CreateVehicleData, CreateVehicleErrors, CreateVehicleResponses, DeleteComponentIssueData, DeleteComponentIssueErrors, DeleteComponentIssueResponses, DeleteServiceRecordData, DeleteServiceRecordErrors, DeleteServiceRecordResponses, DemoSignInData, DemoSignInErrors, DemoSignInResponses, GetCatalogData, GetCatalogErrors, GetCatalogResponses, GetCostStatsData, GetCostStatsErrors, GetCostStatsResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetServiceRecordData, GetServiceRecordErrors, GetServiceRecordResponses, GetStatusData, GetStatusResponses, GetVehicleData, GetVehicleErrors, GetVehicleHealthData, GetVehicleHealthErrors, GetVehicleHealthResponses, GetVehicleResponses, ListServiceRecordsData, ListServiceRecordsErrors, ListServiceRecordsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, ReportComponentIssueData, ReportComponentIssueErrors, ReportComponentIssueResponses, ResetComponentIntervalData, ResetComponentIntervalErrors, ResetComponentIntervalResponses, SetComponentIntervalData, SetComponentIntervalErrors, SetComponentIntervalResponses, UpdateOdometerData, UpdateOdometerErrors, UpdateOdometerResponses, UpdateServiceRecordData, UpdateServiceRecordErrors, UpdateServiceRecordResponses, UpdateVehicleData, UpdateVehicleErrors, UpdateVehicleResponses } from './types.gen';
+import type { CreateRenewalData, CreateRenewalErrors, CreateRenewalResponses, CreateServiceRecordData, CreateServiceRecordErrors, CreateServiceRecordResponses, CreateVehicleData, CreateVehicleErrors, CreateVehicleResponses, DeleteComponentIssueData, DeleteComponentIssueErrors, DeleteComponentIssueResponses, DeleteRenewalData, DeleteRenewalErrors, DeleteRenewalResponses, DeleteServiceRecordData, DeleteServiceRecordErrors, DeleteServiceRecordResponses, DemoSignInData, DemoSignInErrors, DemoSignInResponses, GetCatalogData, GetCatalogErrors, GetCatalogResponses, GetCostStatsData, GetCostStatsErrors, GetCostStatsResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetServiceRecordData, GetServiceRecordErrors, GetServiceRecordResponses, GetStatusData, GetStatusResponses, GetVehicleData, GetVehicleErrors, GetVehicleHealthData, GetVehicleHealthErrors, GetVehicleHealthResponses, GetVehicleResponses, ListRenewalsData, ListRenewalsErrors, ListRenewalsResponses, ListServiceRecordsData, ListServiceRecordsErrors, ListServiceRecordsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, ReportComponentIssueData, ReportComponentIssueErrors, ReportComponentIssueResponses, ResetComponentIntervalData, ResetComponentIntervalErrors, ResetComponentIntervalResponses, SetComponentIntervalData, SetComponentIntervalErrors, SetComponentIntervalResponses, UpdateOdometerData, UpdateOdometerErrors, UpdateOdometerResponses, UpdateRenewalData, UpdateRenewalErrors, UpdateRenewalResponses, UpdateServiceRecordData, UpdateServiceRecordErrors, UpdateServiceRecordResponses, UpdateVehicleData, UpdateVehicleErrors, UpdateVehicleResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -186,6 +186,40 @@ export const resetComponentInterval = <ThrowOnError extends boolean = false>(opt
  */
 export const setComponentInterval = <ThrowOnError extends boolean = false>(options: Options<SetComponentIntervalData, ThrowOnError>): RequestResult<SetComponentIntervalResponses, SetComponentIntervalErrors, ThrowOnError> => (options.client ?? client).put<SetComponentIntervalResponses, SetComponentIntervalErrors, ThrowOnError>({
     url: '/api/v1/vehicle/components/{key}/interval',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List the signed-in account's renewals, soonest expiry first
+ */
+export const listRenewals = <ThrowOnError extends boolean = false>(options?: Options<ListRenewalsData, ThrowOnError>): RequestResult<ListRenewalsResponses, ListRenewalsErrors, ThrowOnError> => (options?.client ?? client).get<ListRenewalsResponses, ListRenewalsErrors, ThrowOnError>({ url: '/api/v1/renewals', ...options });
+
+/**
+ * Keep a new insurance, registration, inspection or warranty expiry date
+ */
+export const createRenewal = <ThrowOnError extends boolean = false>(options: Options<CreateRenewalData, ThrowOnError>): RequestResult<CreateRenewalResponses, CreateRenewalErrors, ThrowOnError> => (options.client ?? client).post<CreateRenewalResponses, CreateRenewalErrors, ThrowOnError>({
+    url: '/api/v1/renewals',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete one renewal
+ */
+export const deleteRenewal = <ThrowOnError extends boolean = false>(options: Options<DeleteRenewalData, ThrowOnError>): RequestResult<DeleteRenewalResponses, DeleteRenewalErrors, ThrowOnError> => (options.client ?? client).delete<DeleteRenewalResponses, DeleteRenewalErrors, ThrowOnError>({ url: '/api/v1/renewals/{id}', ...options });
+
+/**
+ * Replace one renewal
+ */
+export const updateRenewal = <ThrowOnError extends boolean = false>(options: Options<UpdateRenewalData, ThrowOnError>): RequestResult<UpdateRenewalResponses, UpdateRenewalErrors, ThrowOnError> => (options.client ?? client).put<UpdateRenewalResponses, UpdateRenewalErrors, ThrowOnError>({
+    url: '/api/v1/renewals/{id}',
     ...options,
     headers: {
         'Content-Type': 'application/json',

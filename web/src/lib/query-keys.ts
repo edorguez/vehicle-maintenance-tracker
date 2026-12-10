@@ -6,6 +6,7 @@ export const queryKeys = {
   records: ["service-records"] as const,
   componentHistory: ["component-history"] as const,
   costs: ["costs"] as const,
+  renewals: ["renewals"] as const,
 };
 
 /**
@@ -19,3 +20,9 @@ export const RECORD_MUTATION_KEYS = [
   queryKeys.componentHistory,
   queryKeys.costs,
 ] as const;
+
+/**
+ * A renewal never changes a component status, but it does enter and leave the
+ * Needs attention list, so health is read again after every renewal mutation.
+ */
+export const RENEWAL_MUTATION_KEYS = [queryKeys.renewals, queryKeys.health] as const;

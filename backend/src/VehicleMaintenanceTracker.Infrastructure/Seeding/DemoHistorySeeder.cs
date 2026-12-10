@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using VehicleMaintenanceTracker.Domain.Issues;
 using VehicleMaintenanceTracker.Domain.Records;
+using VehicleMaintenanceTracker.Domain.Renewals;
 using VehicleMaintenanceTracker.Domain.Vehicles;
 using VehicleMaintenanceTracker.Infrastructure.Identity;
 using VehicleMaintenanceTracker.Infrastructure.Persistence;
@@ -80,6 +81,22 @@ public sealed class DemoHistorySeeder(
             today.AddDays(-5),
             now));
 
+        // docs/domain.md: Insurance in 21 days (DueSoon), Registration in 210 days
+        // (Good) and Inspection 10 days ago (Overdue), all relative to today.
+        foreach (var renewal in RenewalSeeds)
+        {
+            context.Renewals.Add(Renewal.Create(
+                Guid.CreateVersion7(),
+                vehicleId,
+                new RenewalDetails(
+                    Type: renewal.Type,
+                    Provider: null,
+                    ExpiresOn: today.AddDays(renewal.ExpiresInDays),
+                    Cost: null,
+                    Notes: null),
+                now));
+        }
+
         await context.SaveChangesAsync(cancellationToken);
     }
 
@@ -122,5 +139,15 @@ public sealed class DemoHistorySeeder(
         new(4, 47_700, "Oil and filter change", RecordCategory.Maintenance, 74.00m, ["engine-oil"]),
         new(2, 50_100, "Windshield replacement", RecordCategory.Repair, 340.00m, ["body"]),
         new(1, 51_400, "Interior detail and washer top-off", RecordCategory.Cosmetic, 45.00m, ["seats", "washer-fluid"]),
+    ];
+
+    private sealed record RenewalSeed(RenewalType Type, int ExpiresInDays);
+
+    /// <summary>docs/domain.md demo renewals, relative to the seeding day.</summary>
+    private static readonly RenewalSeed[] RenewalSeeds =
+    [
+        new(RenewalType.Insurance, 21),
+        new(RenewalType.Registration, 210),
+        new(RenewalType.Inspection, -10),
     ];
 }

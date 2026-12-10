@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { signIn, signInAsDemo } from "@/features/auth/api";
 import LoginPage from "./page";
 
@@ -17,9 +17,61 @@ vi.mock("@/features/auth/api", () => ({
 const signInMock = vi.mocked(signIn);
 const demoMock = vi.mocked(signInAsDemo);
 
+type StubAnimation = { cancel: ReturnType<typeof vi.fn>; finished: Promise<void> };
+
+const nativeAnimate = Element.prototype.animate;
+const nativeMatchMedia = window.matchMedia;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+afterEach(() => {
+  if (nativeAnimate) {
+    Element.prototype.animate = nativeAnimate;
+  } else {
+    Reflect.deleteProperty(Element.prototype, "animate");
+  }
+
+  if (nativeMatchMedia) {
+    window.matchMedia = nativeMatchMedia;
+  } else {
+    Reflect.deleteProperty(window, "matchMedia");
+  }
+});
+
+/** Records every animation the page starts; `finished` decides when it ends. */
+function stubAnimations(finished: () => Promise<void> = () => Promise.resolve()) {
+  const created: StubAnimation[] = [];
+  const animate = vi.fn<
+    (keyframes: Keyframe[], options: KeyframeAnimationOptions) => StubAnimation
+  >(() => {
+    const animation: StubAnimation = { cancel: vi.fn(), finished: finished() };
+    created.push(animation);
+    return animation;
+  });
+
+  Element.prototype.animate = animate as unknown as Element["animate"];
+
+  return { animate, created };
+}
+
+function stubReducedMotion(matches: boolean) {
+  window.matchMedia = vi.fn((query: string) => ({
+    matches,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+}
+
 describe("LoginPage", () => {
   it("offers email/password, a register link and Explore demo as the primary action", () => {
-    render(<LoginPage />);
+    const { container } = render(<LoginPage />);
 
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     expect(screen.getByLabelText("Password")).toBeInTheDocument();
@@ -28,6 +80,8 @@ describe("LoginPage", () => {
       "/register",
     );
     expect(screen.getByRole("button", { name: "Explore demo" })).toBeInTheDocument();
+    // DESIGN.md: the car outline illustrates the bay; it carries no information.
+    expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("shows the generic API message when credentials are rejected", async () => {
@@ -76,7 +130,48 @@ describe("LoginPage", () => {
     );
   });
 
-  it("signs in as the demo user and opens the signed-in page", async () => {
+  it("keeps the form usable while the entrance animation is still running", () => {
+    // The entrance tween never finishes during this test.
+    const { animate } = stubAnimations(() => new Promise<void>(() => {}));
+    render(<LoginPage />);
+
+    expect(animate).toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "alex@example.com" },
+    });
+
+    expect(screen.getByLabelText("Email")).toHaveValue("alex@example.com");
+    expect(screen.getByLabelText("Email")).toBeEnabled();
+    expect(screen.getByLabelText("Password")).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Explore demo" })).toBeEnabled();
+  });
+
+  it("plays no entrance motion when the user prefers reduced motion", () => {
+    stubReducedMotion(true);
+    const { animate } = stubAnimations();
+    render(<LoginPage />);
+
+    expect(animate).not.toHaveBeenCalled();
+  });
+
+  it("cancels every entrance animation when the route unmounts the page", () => {
+    const { animate, created } = stubAnimations(() => new Promise<void>(() => {}));
+    const { unmount } = render(<LoginPage />);
+
+    expect(animate).toHaveBeenCalled();
+    expect(created.length).toBeGreaterThan(0);
+
+    unmount();
+
+    for (const animation of created) {
+      expect(animation.cancel).toHaveBeenCalledOnce();
+    }
+  });
+
+  it("sweeps the scan line before handing the view to the garage", async () => {
+    const { animate } = stubAnimations();
     demoMock.mockResolvedValue({
       ok: true,
       user: {
@@ -91,9 +186,63 @@ describe("LoginPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Explore demo" }));
 
-    expect(await screen.findByRole("button", { name: "Explore demo" })).toBeEnabled();
-    expect(demoMock).toHaveBeenCalledOnce();
-    expect(navigation.replace).toHaveBeenCalledWith("/");
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/"));
     expect(navigation.refresh).toHaveBeenCalled();
+    expect(demoMock).toHaveBeenCalledOnce();
+
+    // The ignition sweep is the animation that travels one viewport height.
+    const ignition = animate.mock.calls.find(([keyframes]) =>
+      JSON.stringify(keyframes).includes("100vh"),
+    );
+    expect(ignition).toBeDefined();
+  });
+
+  it("hands over immediately, without the sweep, under reduced motion", async () => {
+    stubReducedMotion(true);
+    const { animate } = stubAnimations();
+    demoMock.mockResolvedValue({
+      ok: true,
+      user: {
+        id: "019b0000-0000-7000-8000-000000000000",
+        email: "demo@example.com",
+        displayName: "Demo Driver",
+        hasVehicle: true,
+        isDemo: true,
+      },
+    });
+    render(<LoginPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Explore demo" }));
+
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/"));
+    expect(animate).not.toHaveBeenCalled();
+  });
+
+  it("cancels the ignition sweep when the page unmounts mid-handover", async () => {
+    const { created } = stubAnimations(() => new Promise<void>(() => {}));
+    demoMock.mockResolvedValue({
+      ok: true,
+      user: {
+        id: "019b0000-0000-7000-8000-000000000000",
+        email: "demo@example.com",
+        displayName: "Demo Driver",
+        hasVehicle: true,
+        isDemo: true,
+      },
+    });
+    const { unmount } = render(<LoginPage />);
+    const entranceAnimations = created.length;
+
+    fireEvent.click(screen.getByRole("button", { name: "Explore demo" }));
+
+    await waitFor(() => expect(created.length).toBeGreaterThan(entranceAnimations));
+    const ignition = created[created.length - 1];
+
+    unmount();
+
+    expect(ignition?.cancel).toHaveBeenCalled();
+    // Let the cancelled run settle: it must not navigate from the unmounted page.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(navigation.replace).not.toHaveBeenCalled();
   });
 });

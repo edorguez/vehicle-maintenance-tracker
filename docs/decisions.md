@@ -17,3 +17,4 @@
 | 13 | Untracked components appear in the Parts panel and 3D | Keeps the car and list synchronized for every selectable mesh | They show "Untracked", not a health estimate |
 | 14 | API client generation is checked in CI | Prevents the committed client drifting from the OpenAPI contract | Regeneration requires a running API |
 | 15 | Sharing one mutable demo account is local-only | Deployment is out of V1 scope; E2E tests use isolated state | Not suitable for a public shared deployment without reset/isolation |
+| 16 | Motion runs on the Web Animations API, with presets in `web/src/lib/motion.ts` | `SPEC.md` names GSAP but it is not an installed dependency, and adding one is an ask-first change | Sequencing is per moment instead of a timeline library; adopting GSAP later means rewriting the runner in one file |

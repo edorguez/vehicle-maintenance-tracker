@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using VehicleMaintenanceTracker.Api.Contracts;
 using VehicleMaintenanceTracker.Api.RateLimiting;
+using VehicleMaintenanceTracker.Application.Vehicles;
 using VehicleMaintenanceTracker.Infrastructure.Identity;
 using VehicleMaintenanceTracker.Infrastructure.Persistence;
 
@@ -89,7 +90,7 @@ public static class AuthEndpoints
         // docs/api.md: registration signs the account in.
         await signInManager.SignInAsync(user, isPersistent: false);
 
-        return TypedResults.Created(MePath, ToResponse(user));
+        return TypedResults.Created(MePath, ToResponse(user, hasVehicle: false));
     }
 
     private static async Task<Results<Ok<AuthUserResponse>, ProblemHttpResult>> LoginAsync(
@@ -97,6 +98,7 @@ public static class AuthEndpoints
         HttpContext context,
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
+        IVehicleRepository vehicles,
         CancellationToken cancellationToken)
     {
         var user = await userManager.FindByEmailAsync(request.Email.Trim());
@@ -111,7 +113,8 @@ public static class AuthEndpoints
 
             if (result.Succeeded)
             {
-                return TypedResults.Ok(ToResponse(user));
+                var hasVehicle = await vehicles.ExistsForOwnerAsync(user.Id, cancellationToken);
+                return TypedResults.Ok(ToResponse(user, hasVehicle));
             }
         }
 
@@ -132,22 +135,25 @@ public static class AuthEndpoints
 
     private static async Task<Results<Ok<AuthUserResponse>, UnauthorizedHttpResult>> GetMeAsync(
         ClaimsPrincipal principal,
-        UserManager<ApplicationUser> userManager)
+        UserManager<ApplicationUser> userManager,
+        IVehicleRepository vehicles,
+        CancellationToken cancellationToken)
     {
         var user = await userManager.GetUserAsync(principal);
 
         return user is null
             ? TypedResults.Unauthorized()
-            : TypedResults.Ok(ToResponse(user));
+            : TypedResults.Ok(ToResponse(
+                user,
+                await vehicles.ExistsForOwnerAsync(user.Id, cancellationToken)));
     }
 
-    private static AuthUserResponse ToResponse(ApplicationUser user) =>
+    private static AuthUserResponse ToResponse(ApplicationUser user, bool hasVehicle) =>
         new(
             user.Id,
             user.Email ?? string.Empty,
             user.DisplayName,
-            // The vehicle aggregate arrives in Task 9.
-            HasVehicle: false,
+            hasVehicle,
             // Task 7 marks the seeded demo account.
             IsDemo: false);
 

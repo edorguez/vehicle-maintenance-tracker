@@ -16,7 +16,7 @@ partial class VehicleMaintenanceTrackerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210003737_InitialIdentity";
+    public override string LastMigrationId => "20261210005846_AddVehicle";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -106,6 +106,74 @@ partial class VehicleMaintenanceTrackerDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_asp_net_user_tokens");
 
                 b.ToTable("AspNetUserTokens");
+            });
+
+        modelBuilder.Entity("VehicleMaintenanceTracker.Domain.Vehicles.Vehicle", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<int>("CurrentMileage")
+                    .HasColumnType("integer")
+                    .HasColumnName("current_mileage");
+
+                b.Property<string>("Make")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("make");
+
+                b.Property<string>("Model")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("model");
+
+                b.Property<string>("Nickname")
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("nickname");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("notes");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.Property<string>("Plate")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("plate");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<string>("Vin")
+                    .HasMaxLength(17)
+                    .HasColumnType("character varying(17)")
+                    .HasColumnName("vin");
+
+                b.Property<int>("Year")
+                    .HasColumnType("integer")
+                    .HasColumnName("year");
+
+                b.HasKey("Id")
+                    .HasName("pk_vehicles");
+
+                b.HasIndex("OwnerId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_vehicles_owner_id");
+
+                b.ToTable("vehicles");
             });
 
         modelBuilder.Entity("VehicleMaintenanceTracker.Infrastructure.Identity.ApplicationUser", b =>
@@ -223,6 +291,16 @@ partial class VehicleMaintenanceTrackerDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_asp_net_user_tokens_asp_net_users_user_id");
+            });
+
+        modelBuilder.Entity("VehicleMaintenanceTracker.Domain.Vehicles.Vehicle", b =>
+            {
+                b.HasOne("VehicleMaintenanceTracker.Infrastructure.Identity.ApplicationUser", null)
+                    .WithOne()
+                    .HasForeignKey("VehicleMaintenanceTracker.Domain.Vehicles.Vehicle", "OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_vehicles_users_owner_id");
             });
 #pragma warning restore 612, 618
     }

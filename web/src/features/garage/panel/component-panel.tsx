@@ -112,14 +112,14 @@ function PanelBody({
           {components
             .filter((component) => component.group === "part")
             .map((component) => (
-              <li key={component.key}>
+              <li key={component.key} data-entrance-row>
                 <ComponentRow component={component} />
               </li>
             ))}
           {components
             .filter((component) => component.group === "untracked")
             .map((component) => (
-              <li key={component.key}>
+              <li key={component.key} data-entrance-row>
                 <ComponentRow component={component} />
               </li>
             ))}
@@ -129,7 +129,7 @@ function PanelBody({
           {components
             .filter((component) => component.group === "fluid")
             .map((component) => (
-              <li key={component.key}>
+              <li key={component.key} data-entrance-row>
                 <FluidGauge component={component} />
               </li>
             ))}
@@ -205,6 +205,7 @@ function ComponentRow({ component }: { component: ComponentHealthResponse }) {
             className="h-1.5 w-20 overflow-hidden rounded-control bg-line/70"
           >
             <span
+              data-entrance-bar="x"
               className={`block h-full ${display.barClass}`}
               style={{ width: `${life}%` }}
             />
@@ -247,6 +248,7 @@ function FluidGauge({ component }: { component: ComponentHealthResponse }) {
       >
         {life === null ? null : (
           <span
+            data-entrance-bar="y"
             className={`w-full ${display.barClass}`}
             style={{ height: `${life}%` }}
           />

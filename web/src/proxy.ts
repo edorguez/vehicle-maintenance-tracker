@@ -15,8 +15,9 @@ export function proxy(request: NextRequest) {
   return NextResponse.redirect(new URL("/login", request.url));
 }
 
-// Routes that require a session. Task 10 adds /onboarding, /garage and the rest.
+// Routes that require a session. The (app) layout redirects a signed-in account
+// without a car to /onboarding; this only rejects visitors with no cookie at all.
 // Next.js needs a literal array here; it is parsed at build time.
 export const config = {
-  matcher: ["/"],
+  matcher: ["/", "/garage", "/onboarding"],
 };

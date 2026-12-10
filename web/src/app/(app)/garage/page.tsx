@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import {
   findComponent,
   garageComponents,
@@ -32,18 +31,7 @@ export default function GaragePage() {
   const selected = selectedKey ? findComponent(selectedKey) : null;
 
   return (
-    <main className="min-h-dvh bg-bay text-ink">
-      <header className="flex items-center justify-between border-b border-line px-6 py-4">
-        <p className="font-display text-title">Vehicle Maintenance Tracker</p>
-        <Link
-          href="/"
-          className="text-meta text-ink-muted underline underline-offset-4 hover:text-ink"
-        >
-          Home
-        </Link>
-      </header>
-
-      <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:p-6">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section aria-labelledby="garage-heading" className="min-w-0">
           <h1 id="garage-heading" className="font-display text-heading">
             Garage
@@ -126,7 +114,6 @@ export default function GaragePage() {
               : "Select a component to inspect it."}
           </p>
         </section>
-      </div>
-    </main>
+    </div>
   );
 }

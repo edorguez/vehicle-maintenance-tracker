@@ -158,6 +158,19 @@ public sealed class VehicleCrudTests(AuthDatabaseFixture database)
         Assert.Equal(original.CurrentMileage, vehicle.CurrentMileage);
         Assert.Equal(original.CreatedAt, vehicle.CreatedAt);
         Assert.True(vehicle.UpdatedAt >= original.UpdatedAt);
+
+        // Re-read so a missing SaveChanges cannot hide behind the tracked response.
+        using var persistedResponse = await VehicleTestClient.GetAsync(client);
+        var persisted = await VehicleTestClient.ReadVehicleAsync(persistedResponse);
+
+        Assert.Equal("Honda", persisted.Make);
+        Assert.Equal("Civic", persisted.Model);
+        Assert.Equal(2020, persisted.Year);
+        Assert.Equal("Weekend", persisted.Nickname);
+        Assert.Equal("XYZ9876", persisted.Plate);
+        Assert.Equal("2HGFE2F59NH123456", persisted.Vin);
+        Assert.Equal("Updated notes", persisted.Notes);
+        Assert.Equal(original.CurrentMileage, persisted.CurrentMileage);
     }
 
     [Fact]

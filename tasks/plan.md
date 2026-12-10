@@ -99,3 +99,7 @@ US-10 interval editing and US-12 by-month data remain required. Any change to an
 ## Checkpoints
 
 Stop for owner approval after Tasks 4, 5, 10, 15, 21, 27 and 32. A checkpoint requires all applicable checks, a review with the other model, and an owner decision before continuing.
+
+## Status
+
+Completed: Tasks 1–8. Task 8 (login and register screens) is done; the per-task checkboxes live in `tasks/todo.md`.

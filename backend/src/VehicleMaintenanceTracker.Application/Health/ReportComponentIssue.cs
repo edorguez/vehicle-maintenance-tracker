@@ -69,9 +69,23 @@ public sealed class ReportComponentIssue(
             return IssueReportResult.Invalid(exception.Errors);
         }
 
-        var services = source.Services
+        await using var reportLock = await repository.LockIssueReportingAsync(
+            source.Vehicle.Id,
+            issue.ComponentKey,
+            cancellationToken);
+
+        // Re-read under the lock: a concurrent report may have inserted between
+        // validation and this point.
+        var current = await repository.LoadAsync(ownerId, cancellationToken);
+
+        if (current is null)
+        {
+            return IssueReportResult.NotFound();
+        }
+
+        var services = current.Services
             .Where(service => string.Equals(service.ComponentKey, issue.ComponentKey, StringComparison.Ordinal));
-        var issues = source.Issues
+        var issues = current.Issues
             .Where(existing => string.Equals(existing.ComponentKey, issue.ComponentKey, StringComparison.Ordinal));
 
         if (OpenIssues.Find(issues, services) is not null)
@@ -81,6 +95,7 @@ public sealed class ReportComponentIssue(
 
         repository.Add(issue);
         await repository.SaveChangesAsync(cancellationToken);
+        await reportLock.CommitAsync(cancellationToken);
 
         return IssueReportResult.Success(issue);
     }

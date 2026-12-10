@@ -106,6 +106,40 @@ public sealed class IssueApiTests(AuthDatabaseFixture database)
     }
 
     [Fact]
+    public async Task ReportIssue_ConcurrentRequests_AllowOnlyOneOpenIssue()
+    {
+        using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+        await HealthApiTestClient.RegisterWithVehicleAsync(client, "issue-concurrent");
+
+        var responses = await Task.WhenAll(
+            HealthApiTestClient.ReportIssueAsync(client, "suspension"),
+            HealthApiTestClient.ReportIssueAsync(client, "suspension"));
+
+        try
+        {
+            Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
+            Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict);
+
+            using var third = await HealthApiTestClient.ReportIssueAsync(client, "suspension");
+            Assert.Equal(HttpStatusCode.Conflict, third.StatusCode);
+        }
+        finally
+        {
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
+        }
+
+        using var healthResponse = await HealthApiTestClient.GetHealthAsync(client);
+        var health = await HealthApiTestClient.ReadHealthAsync(healthResponse);
+
+        Assert.Equal("NeedsRepair", HealthApiTestClient.Component(health, "suspension").Status);
+    }
+
+    [Fact]
     public async Task ReportIssue_WithoutAVehicle_Returns404()
     {
         using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);

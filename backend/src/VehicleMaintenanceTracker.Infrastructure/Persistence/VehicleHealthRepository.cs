@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using VehicleMaintenanceTracker.Application.Health;
 using VehicleMaintenanceTracker.Domain.Issues;
 
@@ -54,10 +55,44 @@ public sealed class VehicleHealthRepository(VehicleMaintenanceTrackerDbContext c
          select issue)
         .SingleOrDefaultAsync(cancellationToken);
 
+    public async Task<IIssueReportLock> LockIssueReportingAsync(
+        Guid vehicleId,
+        string componentKey,
+        CancellationToken cancellationToken)
+    {
+        var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            // A transaction-scoped advisory lock serializes the derived open-issue
+            // check with the insert for this vehicle and component. Postgres releases
+            // it automatically when the transaction commits or rolls back.
+            var key = $"{vehicleId:N}:{componentKey}";
+            await context.Database.ExecuteSqlAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))",
+                cancellationToken);
+
+            return new IssueReportLock(transaction);
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
+    }
+
     public void Add(ComponentIssue issue) => context.ComponentIssues.Add(issue);
 
     public void Remove(ComponentIssue issue) => context.ComponentIssues.Remove(issue);
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) =>
         context.SaveChangesAsync(cancellationToken);
+
+    private sealed class IssueReportLock(IDbContextTransaction transaction) : IIssueReportLock
+    {
+        public Task CommitAsync(CancellationToken cancellationToken) =>
+            transaction.CommitAsync(cancellationToken);
+
+        public ValueTask DisposeAsync() => transaction.DisposeAsync();
+    }
 }

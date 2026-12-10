@@ -277,9 +277,6 @@ export function ComponentDrawer({ component, currentMileage, onClose }: Componen
           {untracked ? null : (
             <Link
               href={settingsIntervalHref(component.key)}
-              // Task 21 owns /settings. Prefetching a route that does not exist
-              // yet logs a 404 on every drawer open, so the link waits for a click.
-              prefetch={false}
               className="rounded-control border border-line px-3 py-1.5 text-meta text-ink hover:border-scan"
             >
               Edit interval
@@ -398,8 +395,8 @@ function ComponentHistory({ componentKey }: { componentKey: string }) {
 }
 
 /**
- * US-10: intervals are tuned on Settings (Task 21 owns that screen). The
- * fragment names the control for this component so the link lands on its row.
+ * US-10: intervals are tuned on Settings. The fragment names the control for
+ * this component so the link lands on its row.
  */
 function settingsIntervalHref(key: string): string {
   return `/settings#interval-${key}`;

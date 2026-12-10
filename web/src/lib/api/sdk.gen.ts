@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateServiceRecordData, CreateServiceRecordErrors, CreateServiceRecordResponses, CreateVehicleData, CreateVehicleErrors, CreateVehicleResponses, DeleteComponentIssueData, DeleteComponentIssueErrors, DeleteComponentIssueResponses, DeleteServiceRecordData, DeleteServiceRecordErrors, DeleteServiceRecordResponses, DemoSignInData, DemoSignInErrors, DemoSignInResponses, GetCatalogData, GetCatalogErrors, GetCatalogResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetServiceRecordData, GetServiceRecordErrors, GetServiceRecordResponses, GetStatusData, GetStatusResponses, GetVehicleData, GetVehicleErrors, GetVehicleHealthData, GetVehicleHealthErrors, GetVehicleHealthResponses, GetVehicleResponses, ListServiceRecordsData, ListServiceRecordsErrors, ListServiceRecordsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, ReportComponentIssueData, ReportComponentIssueErrors, ReportComponentIssueResponses, UpdateOdometerData, UpdateOdometerErrors, UpdateOdometerResponses, UpdateServiceRecordData, UpdateServiceRecordErrors, UpdateServiceRecordResponses, UpdateVehicleData, UpdateVehicleErrors, UpdateVehicleResponses } from './types.gen';
+import type { CreateServiceRecordData, CreateServiceRecordErrors, CreateServiceRecordResponses, CreateVehicleData, CreateVehicleErrors, CreateVehicleResponses, DeleteComponentIssueData, DeleteComponentIssueErrors, DeleteComponentIssueResponses, DeleteServiceRecordData, DeleteServiceRecordErrors, DeleteServiceRecordResponses, DemoSignInData, DemoSignInErrors, DemoSignInResponses, GetCatalogData, GetCatalogErrors, GetCatalogResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetServiceRecordData, GetServiceRecordErrors, GetServiceRecordResponses, GetStatusData, GetStatusResponses, GetVehicleData, GetVehicleErrors, GetVehicleHealthData, GetVehicleHealthErrors, GetVehicleHealthResponses, GetVehicleResponses, ListServiceRecordsData, ListServiceRecordsErrors, ListServiceRecordsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, ReportComponentIssueData, ReportComponentIssueErrors, ReportComponentIssueResponses, ResetComponentIntervalData, ResetComponentIntervalErrors, ResetComponentIntervalResponses, SetComponentIntervalData, SetComponentIntervalErrors, SetComponentIntervalResponses, UpdateOdometerData, UpdateOdometerErrors, UpdateOdometerResponses, UpdateServiceRecordData, UpdateServiceRecordErrors, UpdateServiceRecordResponses, UpdateVehicleData, UpdateVehicleErrors, UpdateVehicleResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -170,3 +170,20 @@ export const reportComponentIssue = <ThrowOnError extends boolean = false>(optio
  * Delete an issue, reopening the derived state if applicable
  */
 export const deleteComponentIssue = <ThrowOnError extends boolean = false>(options: Options<DeleteComponentIssueData, ThrowOnError>): RequestResult<DeleteComponentIssueResponses, DeleteComponentIssueErrors, ThrowOnError> => (options.client ?? client).delete<DeleteComponentIssueResponses, DeleteComponentIssueErrors, ThrowOnError>({ url: '/api/v1/vehicle/issues/{id}', ...options });
+
+/**
+ * Restore both catalog defaults for a tracked component's interval
+ */
+export const resetComponentInterval = <ThrowOnError extends boolean = false>(options: Options<ResetComponentIntervalData, ThrowOnError>): RequestResult<ResetComponentIntervalResponses, ResetComponentIntervalErrors, ThrowOnError> => (options.client ?? client).delete<ResetComponentIntervalResponses, ResetComponentIntervalErrors, ThrowOnError>({ url: '/api/v1/vehicle/components/{key}/interval', ...options });
+
+/**
+ * Set a custom service interval for a tracked component
+ */
+export const setComponentInterval = <ThrowOnError extends boolean = false>(options: Options<SetComponentIntervalData, ThrowOnError>): RequestResult<SetComponentIntervalResponses, SetComponentIntervalErrors, ThrowOnError> => (options.client ?? client).put<SetComponentIntervalResponses, SetComponentIntervalErrors, ThrowOnError>({
+    url: '/api/v1/vehicle/components/{key}/interval',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});

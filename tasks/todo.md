@@ -368,16 +368,16 @@ API and Settings screen: car details, notes, tracked intervals with reset, odome
 - [x] Try the demo yourself
 - [x] Owner approves before continuing
 
-## [ ] Task 22: Paperwork (renewals)
+## [x] Task 22: Paperwork (renewals)
 
 Renewal CRUD, status rules, screen, demo renewals, attention entries and links.
 
 **Acceptance criteria:**
-- [ ] Status boundaries tested (expired, today, 30, 31 days)
-- [ ] Renewals appear in Needs attention and link to `/paperwork`
-- [ ] Loading, empty and error states
-- [ ] Inspection service records do not auto-renew paperwork
-- [ ] Seed renewals are idempotent
+- [x] Status boundaries tested (expired, today, 30, 31 days)
+- [x] Renewals appear in Needs attention and link to `/paperwork`
+- [x] Loading, empty and error states
+- [x] Inspection service records do not auto-renew paperwork
+- [x] Seed renewals are idempotent
 
 **Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`; manual; regenerate client
 **Dependencies:** 16, 17

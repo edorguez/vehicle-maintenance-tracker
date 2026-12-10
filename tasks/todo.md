@@ -279,14 +279,14 @@ Timeline with filters, edit and delete.
 **Files likely touched:** `Application/Health`, `Domain/Issues`, migration, endpoints, tests
 **Scope:** M · **Model:** `opencode-go/glm-5.3`
 
-## [ ] Task 17: Demo history seed
+## [x] Task 17: Demo history seed
 
 Seed the demo car, records and issue relative to today. Renewals arrive in Task 22.
 
 **Acceptance criteria:**
-- [ ] Integration test asserts every expected status in `docs/domain.md`
-- [ ] Seeding is idempotent and does not resurrect deleted records
-- [ ] Demo account depends on Task 7
+- [x] Integration test asserts every expected status in `docs/domain.md`
+- [x] Seeding is idempotent and does not resurrect deleted records
+- [x] Demo account depends on Task 7
 
 **Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`; `docker compose down -v && docker compose up --build -d --wait`
 **Dependencies:** 7, 16

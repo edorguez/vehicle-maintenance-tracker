@@ -173,6 +173,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 
 app.MapStatusEndpoints();
 app.MapAuthEndpoints();
+app.MapCatalogEndpoints();
 app.MapVehicleEndpoints();
 
 app.Run();

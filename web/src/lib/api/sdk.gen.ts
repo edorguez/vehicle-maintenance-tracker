@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateVehicleData, CreateVehicleErrors, CreateVehicleResponses, DemoSignInData, DemoSignInErrors, DemoSignInResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetStatusData, GetStatusResponses, GetVehicleData, GetVehicleErrors, GetVehicleResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, UpdateVehicleData, UpdateVehicleErrors, UpdateVehicleResponses } from './types.gen';
+import type { CreateVehicleData, CreateVehicleErrors, CreateVehicleResponses, DemoSignInData, DemoSignInErrors, DemoSignInResponses, GetCatalogData, GetCatalogErrors, GetCatalogResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetStatusData, GetStatusResponses, GetVehicleData, GetVehicleErrors, GetVehicleResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, UpdateVehicleData, UpdateVehicleErrors, UpdateVehicleResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -24,6 +24,11 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * Public probe used by the web app to prove the API is reachable.
  */
 export const getStatus = <ThrowOnError extends boolean = false>(options?: Options<GetStatusData, ThrowOnError>): RequestResult<GetStatusResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetStatusResponses, unknown, ThrowOnError>({ url: '/api/v1/status', ...options });
+
+/**
+ * Return the fixed component catalog
+ */
+export const getCatalog = <ThrowOnError extends boolean = false>(options?: Options<GetCatalogData, ThrowOnError>): RequestResult<GetCatalogResponses, GetCatalogErrors, ThrowOnError> => (options?.client ?? client).get<GetCatalogResponses, GetCatalogErrors, ThrowOnError>({ url: '/api/v1/catalog', ...options });
 
 /**
  * Create an account and sign in

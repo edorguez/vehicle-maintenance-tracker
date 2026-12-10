@@ -12,6 +12,18 @@ export type AuthUserResponse = {
     isDemo: boolean;
 };
 
+export type CatalogComponentResponse = {
+    key: string;
+    name: string;
+    group: string;
+    defaultIntervalMiles: null | number | string;
+    defaultIntervalMonths: null | number | string;
+};
+
+export type CatalogResponse = {
+    items: Array<CatalogComponentResponse>;
+};
+
 export type CreateVehicleRequest = {
     make: null | string;
     model: null | string;
@@ -97,6 +109,31 @@ export type GetStatusResponses = {
 };
 
 export type GetStatusResponse = GetStatusResponses[keyof GetStatusResponses];
+
+export type GetCatalogData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/catalog';
+};
+
+export type GetCatalogErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+};
+
+export type GetCatalogError = GetCatalogErrors[keyof GetCatalogErrors];
+
+export type GetCatalogResponses = {
+    /**
+     * OK
+     */
+    200: CatalogResponse;
+};
+
+export type GetCatalogResponse = GetCatalogResponses[keyof GetCatalogResponses];
 
 export type RegisterAccountData = {
     body: RegisterRequest;

@@ -177,15 +177,15 @@ Onboarding form, header navigation, odometer update and a sign-out control that 
 - [ ] Session survives reload and API restart; sign-out works
 - [ ] Owner approves before continuing
 
-## [ ] Task 11: Catalog and health rules (test-first)
+## [x] Task 11: Catalog and health rules (test-first)
 
 Component catalog, ServiceInterval and HealthCalculator. Pure domain.
 
 **Acceptance criteria:**
-- [ ] Every required test in `docs/domain.md` is written first and passes
-- [ ] No framework references in Domain
-- [ ] `GET /catalog` returns the catalog
-- [ ] Domain line coverage is at least 90%
+- [x] Every required test in `docs/domain.md` is written first and passes
+- [x] No framework references in Domain
+- [x] `GET /catalog` returns the catalog
+- [x] Domain line coverage is at least 90%
 
 **Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx` with the pinned coverage command and threshold
 **Dependencies:** 9

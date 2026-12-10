@@ -148,6 +148,8 @@ Vehicle aggregate: create, read and update vehicle details. Odometer update arri
 - [x] Ownership and CSRF tests pass
 - [x] No `owner_id` is accepted from the client
 
+**Review fixes:** rebased onto the current Task 6 branch (startup migrations), reused the shared unique-violation helper, and proved update persistence with a re-read test.
+
 **Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`
 **Dependencies:** 6
 **Files likely touched:** `Domain/Vehicles`, `Application/Vehicles`, Infrastructure configuration and migration, endpoints, tests

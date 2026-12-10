@@ -187,7 +187,7 @@ Never assume that a command, a subagent or a merge succeeded because you asked f
 | Build every task | `factory-builder` | `opencode-go/deepseek-v4.1-flash` |
 | Review every task | `factory-reviewer` | `opencode-go/deepseek-v4.1-flash` |
 
-Both run on the project's only model, so a build and its review are two passes by the same model in different sessions. These two are the only subagents you may launch.
+Both run on the project's only model, so a build and its review are two passes by the same model in different sessions. These two are the only subagents you may launch. Launch them with `agent`, `description` and `prompt` only, plus the `sessionID` of a session you are continuing. Never pass a `model`: each factory agent already runs on the project's only model.
 
 Subagents run in the background and start with an empty context, so each brief you send must stand alone: the task, the branch, what to review or fix, and any earlier report they need. Their own instructions define the report they send back. After you launch one, end your turn with a status line. Its report starts your next turn. Never poll, sleep or check on a subagent.
 

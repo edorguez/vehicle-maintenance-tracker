@@ -384,16 +384,16 @@ Renewal CRUD, status rules, screen, demo renewals, attention entries and links.
 **Files likely touched:** `Domain/Renewals`, migration, endpoints, `web/src/app/paperwork`, seeding (split API and UI commits)
 **Scope:** L · **Model:** `opencode-go/glm-5.3`
 
-## [ ] Task 23: Cost statistics API
+## [x] Task 23: Cost statistics API
 
 Totals, categories and 12 calendar buckets.
 
 **Acceptance criteria:**
-- [ ] 12 months always returned chronologically, including zeros
-- [ ] `totalLast12Months` equals the bucket sum
-- [ ] Empty history returns zeros
-- [ ] Demo totals are $2,147 all-time and $863 last 12 months
-- [ ] Aggregated in the database
+- [x] 12 months always returned chronologically, including zeros
+- [x] `totalLast12Months` equals the bucket sum
+- [x] Empty history returns zeros
+- [x] Demo totals are $2,147 all-time and $863 last 12 months
+- [x] Aggregated in the database
 
 **Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`; regenerate client
 **Dependencies:** 13, 17

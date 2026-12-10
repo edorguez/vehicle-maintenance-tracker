@@ -4,6 +4,7 @@ using Npgsql;
 using VehicleMaintenanceTracker.Api.IntegrationTests.Auth;
 using VehicleMaintenanceTracker.Api.IntegrationTests.Health;
 using VehicleMaintenanceTracker.Api.IntegrationTests.Records;
+using VehicleMaintenanceTracker.Api.IntegrationTests.Stats;
 using VehicleMaintenanceTracker.Api.IntegrationTests.Vehicles;
 using VehicleMaintenanceTracker.Infrastructure.Seeding;
 
@@ -130,6 +131,47 @@ public sealed class DemoHistorySeedTests(AuthDatabaseFixture database)
 
         // The car still exists, so the seeder must not recreate the deleted record.
         Assert.Equal(9, afterDelete.Total);
+    }
+
+    [Fact]
+    public async Task GetCosts_ReturnsTheDocumentedDemoTotals()
+    {
+        var connectionString = await CreateFreshDatabaseAsync();
+        using var factory = new TestApiFactory(connectionString, database.KeysPath);
+
+        // Touching Services starts the host: migrations, demo account and history.
+        _ = factory.Services;
+
+        using var client = AuthTestClient.Create(factory);
+        using (var signIn = await AuthTestClient.DemoSignInAsync(client))
+        {
+            Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
+        }
+
+        using var response = await CostStatsTestClient.GetAsync(client);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var stats = await CostStatsTestClient.ReadAsync(response);
+
+        // docs/domain.md: all-time = $2,147.00 and the current UTC calendar month
+        // plus the previous 11 months = $863.00. The record exactly 12 months old
+        // is outside the month window but stays in the all-time total.
+        Assert.Equal(2_147.00m, stats.TotalAllTime);
+        Assert.Equal(863.00m, stats.TotalLast12Months);
+        Assert.Equal(10, stats.RecordCount);
+        Assert.Equal(12, stats.ByMonth.Count);
+        Assert.Equal(stats.ByMonth.Sum(month => month.Total), stats.TotalLast12Months);
+        Assert.Equal(
+            new (string Category, decimal Total)[]
+            {
+                ("Maintenance", 823.00m),
+                ("Repair", 994.00m),
+                ("Inspection", 25.00m),
+                ("Upgrade", 260.00m),
+                ("Cosmetic", 45.00m),
+                ("Other", 0m),
+            },
+            stats.ByCategory.Select(category => (category.Category, category.Total)).ToArray());
     }
 
     private static async Task SeedAgainAsync(TestApiFactory factory)

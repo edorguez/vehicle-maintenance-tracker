@@ -13,6 +13,7 @@ using VehicleMaintenanceTracker.Api.Middleware;
 using VehicleMaintenanceTracker.Api.RateLimiting;
 using VehicleMaintenanceTracker.Application.Health;
 using VehicleMaintenanceTracker.Application.Records;
+using VehicleMaintenanceTracker.Application.Stats;
 using VehicleMaintenanceTracker.Application.Vehicles;
 using VehicleMaintenanceTracker.Infrastructure.Identity;
 using VehicleMaintenanceTracker.Infrastructure.Persistence;
@@ -52,6 +53,8 @@ builder.Services.AddScoped<ReportComponentIssue>();
 builder.Services.AddScoped<DeleteComponentIssue>();
 builder.Services.AddScoped<SetComponentInterval>();
 builder.Services.AddScoped<ResetComponentInterval>();
+builder.Services.AddScoped<ICostStatsRepository, CostStatsRepository>();
+builder.Services.AddScoped<GetCostStats>();
 
 builder.Services.AddAuthorization();
 
@@ -200,6 +203,7 @@ app.MapCatalogEndpoints();
 app.MapVehicleEndpoints();
 app.MapServiceRecordEndpoints();
 app.MapHealthEndpoints();
+app.MapCostStatsEndpoints();
 
 app.Run();
 

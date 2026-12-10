@@ -195,7 +195,8 @@ public sealed class RenewalApiTests(AuthDatabaseFixture database)
         var updated = await RenewalTestClient.ReadRenewalAsync(response);
 
         Assert.Equal(renewal.Id, updated.Id);
-        Assert.Equal(renewal.CreatedAt, updated.CreatedAt);
+        // Same 100 ns versus microsecond round trip as the inspection record test.
+        Timestamps.AssertEqual(renewal.CreatedAt, updated.CreatedAt);
         Assert.Equal("Registration", updated.Type);
         Assert.Equal("State DMV", updated.Provider);
         Assert.Equal(Today.AddDays(-1), updated.ExpiresOn);
@@ -441,9 +442,14 @@ public sealed class RenewalApiTests(AuthDatabaseFixture database)
         var afterRecord = Assert.Single(await RenewalTestClient.ListRenewalsAsync(client));
 
         // docs/domain.md: logging the inspection is not paperwork renewal.
+        // The create response carries the in-memory instant with .NET's 100 ns
+        // ticks, while the list reads it back through timestamptz, which keeps
+        // microseconds only (docs/types/datetime: "1 microsecond"). Compare at
+        // that precision, as Timestamps does, so a sub-microsecond truncation is
+        // not mistaken for a renewal. A real update moves the instant by far more.
         Assert.Equal(renewal.ExpiresOn, afterRecord.ExpiresOn);
         Assert.Equal(renewal.Status, afterRecord.Status);
-        Assert.Equal(renewal.UpdatedAt, afterRecord.UpdatedAt);
+        Timestamps.AssertEqual(renewal.UpdatedAt, afterRecord.UpdatedAt);
 
         using var healthResponse = await HealthApiTestClient.GetHealthAsync(client);
         var health = await HealthApiTestClient.ReadHealthAsync(healthResponse);

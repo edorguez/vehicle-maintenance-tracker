@@ -215,6 +215,11 @@ describe("SettingsPage", () => {
 
     expect(await updated.findByText("Overdue")).toBeInTheDocument();
     expect(updated.getByLabelText("Miles")).toHaveValue(1_000);
+    // The saved row remounts, so the confirmation lives in the section's live
+    // region and is announced instead of disappearing with the row.
+    expect(
+      screen.getByText("Tires and wheels interval saved: 1,000 mi."),
+    ).toBeInTheDocument();
     await waitFor(() => {
       expect(loadHealthMock).toHaveBeenCalledTimes(2);
     });
@@ -246,6 +251,9 @@ describe("SettingsPage", () => {
 
     expect(await reset.findByText("Good")).toBeInTheDocument();
     expect(reset.getByText("Catalog default: 6,000 mi / 6 months.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Tires and wheels interval reset to the catalog default."),
+    ).toBeInTheDocument();
   });
 
   it("shows the API's odometer floor message when a correction is too low", async () => {
@@ -287,6 +295,18 @@ describe("SettingsPage", () => {
     expect(updateOdometerMock).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Enter the odometer reading in whole miles.",
+    );
+  });
+
+  it("explains why Save is disabled when the odometer has a decimal", async () => {
+    renderPage();
+
+    const odometer = await screen.findByLabelText("Odometer (mi)");
+    fireEvent.change(odometer, { target: { value: "52300.5" } });
+
+    expect(screen.getByRole("button", { name: "Save odometer" })).toBeDisabled();
+    expect(odometer).toHaveAccessibleDescription(
+      "Whole miles only. Remove the decimal to save.",
     );
   });
 

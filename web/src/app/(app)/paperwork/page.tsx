@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { RenewalResponse } from "@/lib/api-client";
+import { formatRecordDate } from "@/lib/format";
 import { queryKeys, RENEWAL_MUTATION_KEYS } from "@/lib/query-keys";
 import { deleteRenewalRecord, loadRenewals } from "@/features/paperwork/api";
 import { DeleteRenewalDialog } from "@/features/paperwork/delete-renewal-dialog";
@@ -43,7 +44,13 @@ export default function PaperworkPage() {
     }
 
     setDeleteTarget(null);
-    setAnnouncement("Renewal deleted.");
+    // Two deletions of one type would otherwise produce the same live-region
+    // text twice, and a screen reader would stay silent the second time.
+    setAnnouncement(
+      `Deleted the ${deleteTarget.type.toLowerCase()} renewal${
+        deleteTarget.provider === null ? "" : ` from ${deleteTarget.provider}`
+      }, expiring ${formatRecordDate(deleteTarget.expiresOn)}.`,
+    );
     // The renewal leaves Needs attention with the row, so health is refreshed too.
     RENEWAL_MUTATION_KEYS.forEach((key) => {
       void queryClient.invalidateQueries({ queryKey: key });

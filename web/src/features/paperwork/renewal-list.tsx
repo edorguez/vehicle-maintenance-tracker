@@ -67,13 +67,17 @@ export function RenewalList({
     );
   }
 
+  const mobileCell =
+    "max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3 max-sm:border-0 max-sm:p-0 max-sm:py-1 max-sm:before:content-[attr(data-label)] max-sm:before:text-label max-sm:before:uppercase max-sm:before:tracking-wide max-sm:before:text-ink-muted";
+  const cellClass = `border-b border-line/60 px-2 py-2 ${mobileCell}`;
+
   return (
-    <div className="mt-3 overflow-x-auto">
-      <table className="w-full border-collapse text-left text-meta">
+    <div className="relative mt-3 overflow-x-auto max-sm:overflow-visible">
+      <table className="w-full border-collapse text-left text-meta max-sm:block">
         <caption className="sr-only">
           Renewals, soonest expiry first, with the status calculated today.
         </caption>
-        <thead>
+        <thead className="max-sm:sr-only">
           <tr className="text-label uppercase tracking-wide text-ink-muted">
             <th scope="col" className="border-b border-line px-2 py-2 font-normal">
               Type
@@ -95,36 +99,51 @@ export function RenewalList({
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="max-sm:block max-sm:space-y-3">
           {renewals.map((renewal) => {
             const status = displayForStatus(renewal.status);
 
             return (
-              <tr key={renewal.id} className="align-top">
-                <th scope="row" className="border-b border-line/60 px-2 py-2 font-normal text-ink">
+              <tr
+                key={renewal.id}
+                className="align-top max-sm:block max-sm:rounded-control max-sm:border max-sm:border-line max-sm:p-3"
+              >
+                <th
+                  scope="row"
+                  className="border-b border-line/60 px-2 py-2 font-normal text-ink max-sm:block max-sm:border-0 max-sm:p-0 max-sm:pb-1 max-sm:font-display max-sm:text-title"
+                >
                   {renewal.type}
                 </th>
-                <td className="border-b border-line/60 px-2 py-2 text-ink-muted">
+                <td className={`${cellClass} text-ink-muted`} data-label="Provider">
                   {renewal.provider ?? "—"}
                 </td>
-                <td className="border-b border-line/60 px-2 py-2 font-mono tabular-nums text-ink">
+                <td
+                  className={`${cellClass} font-mono tabular-nums text-ink`}
+                  data-label="Expires"
+                >
                   {formatRecordDate(renewal.expiresOn)}
                 </td>
-                <td className="border-b border-line/60 px-2 py-2">
+                <td className={cellClass} data-label="Status">
                   <span className={status.textClass}>
                     <span aria-hidden="true">{status.symbol}</span>{" "}
                     <span>{status.label}</span>
                   </span>
                 </td>
-                <td className="border-b border-line/60 px-2 py-2 font-mono tabular-nums text-ink">
+                <td
+                  className={`${cellClass} font-mono tabular-nums text-ink`}
+                  data-label="Cost"
+                >
                   {renewal.cost === null ? "—" : formatUsd(renewal.cost)}
                 </td>
-                <td className="border-b border-line/60 px-2 py-2">
+                <td
+                  className={`border-b border-line/60 px-2 py-2 ${mobileCell} max-sm:pt-2`}
+                  data-label="Actions"
+                >
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => onEdit(renewal)}
-                      aria-label={`Edit ${renewal.type} renewal`}
+                      aria-label={`Edit ${renewalName(renewal)}`}
                       className="rounded-control border border-line px-2 py-1 text-label text-ink"
                     >
                       Edit
@@ -132,7 +151,7 @@ export function RenewalList({
                     <button
                       type="button"
                       onClick={() => onDelete(renewal)}
-                      aria-label={`Delete ${renewal.type} renewal`}
+                      aria-label={`Delete ${renewalName(renewal)}`}
                       className="rounded-control border border-line px-2 py-1 text-label text-ink"
                     >
                       Delete
@@ -146,4 +165,14 @@ export function RenewalList({
       </table>
     </div>
   );
+}
+
+/**
+ * Two renewals can share a type, so the accessible name also names the provider
+ * and the expiry date. Otherwise a screen reader hears two identical buttons.
+ */
+function renewalName(renewal: RenewalResponse): string {
+  const provider = renewal.provider === null ? "" : ` from ${renewal.provider}`;
+
+  return `${renewal.type} renewal${provider}, expires ${formatRecordDate(renewal.expiresOn)}`;
 }

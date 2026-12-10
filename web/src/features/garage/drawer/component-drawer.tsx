@@ -4,7 +4,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { CountUp } from "@/components/ui/count-up";
 import { LogServiceForm } from "@/features/history/log-service-form";
 import type { ComponentHealthResponse } from "@/lib/api-client";
@@ -23,6 +28,10 @@ type ComponentDrawerProps = {
   currentMileage?: number;
   onClose: () => void;
 };
+
+/** Native focusable elements, in DOM order. */
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * A confirmation belongs in the live region only while it is still true. Once a
@@ -193,11 +202,52 @@ export function ComponentDrawer({ component, currentMileage, onClose }: Componen
     setDeletingIssue(true);
   }
 
+  /**
+   * The drawer stays non-modal for the pointer: the car and panel remain
+   * clickable so selection stays synchronized. For the keyboard it behaves as
+   * one surface: Tab cycles inside it, and Escape (or Close) returns focus to
+   * the row that opened it. Dialogs it launches portal outside this node, so
+   * their own Radix focus trap is never intercepted here.
+   */
+  function trapTab(event: ReactKeyboardEvent<HTMLElement>) {
+    if (event.key !== "Tab") {
+      return;
+    }
+
+    const focusable = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+    );
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+
+    if (first === undefined || last === undefined) {
+      return;
+    }
+
+    if (event.target === event.currentTarget) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+      return;
+    }
+
+    if (event.shiftKey && event.target === first) {
+      event.preventDefault();
+      last.focus();
+      return;
+    }
+
+    if (!event.shiftKey && event.target === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
   return (
     <section
       ref={drawerRef}
       tabIndex={-1}
       aria-labelledby="component-drawer-heading"
+      onKeyDown={trapTab}
       className="fixed inset-x-0 bottom-0 z-30 flex max-h-[70dvh] flex-col rounded-t-panel border-t border-scan/60 bg-panel text-ink min-[900px]:inset-y-0 min-[900px]:left-auto min-[900px]:right-0 min-[900px]:max-h-none min-[900px]:w-[22rem] min-[900px]:rounded-none min-[900px]:border-l min-[900px]:border-t-0"
     >
       <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line p-4">

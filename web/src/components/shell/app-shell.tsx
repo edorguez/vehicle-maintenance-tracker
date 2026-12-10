@@ -75,7 +75,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
 
         <nav aria-label="Main">
-          <ul className="flex items-center gap-1">
+          <ul className="flex flex-wrap items-center gap-1">
             {NAV_ITEMS.map((item) => {
               const current = pathname === item.href;
 

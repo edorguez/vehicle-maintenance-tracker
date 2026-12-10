@@ -45,12 +45,21 @@
   /* DESIGN.md motion scenes own their first frame: the prerendered markup holds
      the hidden state until useGSAP starts the timeline in a layout effect, so a
      hard load never paints the finished scene and then rewinds it.
-     Source: https://gsap.com/resources/fouc (noscript fallback lives in the page). */
+     Source: https://gsap.com/resources/fouc (noscript fallback lives in the page).
+     The held state also ends on its own: if hydration never runs, the entrance
+     must not leave the sign-in form invisible. */
   @media (prefers-reduced-motion: no-preference) {
     [data-motion="initial"] [data-draw],
     [data-motion="initial"] [data-headline],
     [data-motion="initial"] [data-reveal] {
       opacity: 0;
+      animation: motion-failsafe 0s linear 2s forwards;
+    }
+  }
+
+  @keyframes motion-failsafe {
+    to {
+      opacity: 1;
     }
   }
 

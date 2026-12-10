@@ -259,9 +259,9 @@ Timeline with filters, edit and delete.
 **Scope:** M · **Model:** `opencode-go/glm-5.3`
 
 ### Checkpoint after Task 15
-- [ ] Tests and builds pass
-- [ ] Record create, edit, delete and filters work end to end
-- [ ] Owner approves before continuing
+- [x] Tests and builds pass
+- [x] Record create, edit, delete and filters work end to end
+- [x] Owner approves before continuing
 
 ## [ ] Task 16: Health and issues API
 

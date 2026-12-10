@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { recordFormSchema, type RecordFormValues } from "./schema";
+import { createRecordFormSchema, type RecordFormValues } from "./schema";
+
+// Fixed "today" so the date-range boundaries stay deterministic.
+const recordFormSchema = createRecordFormSchema("2026-12-09");
 
 const valid: RecordFormValues = {
   performedOn: "2026-12-09",
@@ -76,6 +79,29 @@ describe("recordFormSchema", () => {
   it("requires an ISO calendar date", () => {
     expect(messagesFor({ performedOn: "12/09/2026" }).performedOn).toBe(
       "Choose a date.",
+    );
+    expect(messagesFor({ performedOn: "2026-02-30" }).performedOn).toBe(
+      "Choose a date.",
+    );
+  });
+
+  it("accepts dates from 1950 through tomorrow in UTC", () => {
+    // docs/domain.md: a record may be future-dated by one day, never more.
+    expect(recordFormSchema.safeParse(valid).success).toBe(true);
+    expect(
+      recordFormSchema.safeParse({ ...valid, performedOn: "1950-01-01" }).success,
+    ).toBe(true);
+    expect(
+      recordFormSchema.safeParse({ ...valid, performedOn: "2026-12-10" }).success,
+    ).toBe(true);
+  });
+
+  it("rejects dates outside 1950 through tomorrow", () => {
+    expect(messagesFor({ performedOn: "1949-12-31" }).performedOn).toBe(
+      "Date must be between 1950-01-01 and 2026-12-10.",
+    );
+    expect(messagesFor({ performedOn: "2026-12-11" }).performedOn).toBe(
+      "Date must be between 1950-01-01 and 2026-12-10.",
     );
   });
 });

@@ -10,8 +10,8 @@ import type { CreateServiceRecordRequest, ServiceRecordResponse } from "@/lib/ap
 import { queryKeys, RECORD_MUTATION_KEYS } from "@/lib/query-keys";
 import { createRecord, loadCatalog, updateRecord } from "./api";
 import {
+  createRecordFormSchema,
   isRecordFormField,
-  recordFormSchema,
   SERVICE_CATEGORIES,
   type RecordFormValues,
   type ServiceCategory,
@@ -179,6 +179,8 @@ function LogServiceFields({
 }) {
   const queryClient = useQueryClient();
   const [problem, setProblem] = useState<string | null>(null);
+  // One schema per mount, so the date range cannot shift while the form is open.
+  const [schema] = useState(() => createRecordFormSchema(utcToday()));
 
   const catalog = useQuery({
     queryKey: queryKeys.catalog,
@@ -194,7 +196,7 @@ function LogServiceFields({
     setError,
     formState: { errors, isSubmitting },
   } = useForm<RecordFormValues>({
-    resolver: zodResolver(recordFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: defaultValuesFor(record, defaultMileage),
   });
 

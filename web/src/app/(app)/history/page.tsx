@@ -2,12 +2,14 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteRecord, loadRecords } from "@/features/history/api";
 import { DeleteRecordDialog } from "@/features/history/delete-record-dialog";
 import { HistoryFilterBar } from "@/features/history/history-filters";
 import {
   PAGE_SIZE,
+  emptyFilters,
+  hasActiveFilters,
   historyQueryString,
   parseHistoryFilters,
   type HistoryFilters,
@@ -46,6 +48,22 @@ export default function HistoryPage() {
   const [deleting, setDeleting] = useState(false);
   const [deleteProblem, setDeleteProblem] = useState<string | null>(null);
 
+  // The row that opened the dialog is gone after a delete, so focus moves to the
+  // page heading instead of falling back to the top of the document.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [deleteCount, setDeleteCount] = useState(0);
+  // Stays mounted for the life of the screen: the result must be announced even
+  // when the delete empties the list and the timeline swaps to its empty state.
+  const [announcement, setAnnouncement] = useState("");
+
+  useEffect(() => {
+    if (deleteCount === 0) {
+      return;
+    }
+
+    headingRef.current?.focus();
+  }, [deleteCount]);
+
   function applyFilters(next: HistoryFilters) {
     const query = historyQueryString(next);
 
@@ -76,6 +94,8 @@ export default function HistoryPage() {
     }
 
     setDeleteTarget(null);
+    setAnnouncement("Record deleted.");
+    setDeleteCount((current) => current + 1);
     // A delete can raise nothing but reopen issues and change totals, so every
     // derived view refreshes through the same keys a save uses.
     RECORD_MUTATION_KEYS.forEach((key) => {
@@ -85,10 +105,17 @@ export default function HistoryPage() {
 
   const page = recordsQuery.data ? Number(recordsQuery.data.page) : 1;
   const total = recordsQuery.data ? Number(recordsQuery.data.total) : 0;
+  const pageSize = recordsQuery.data ? Number(recordsQuery.data.pageSize) : PAGE_SIZE;
+  const lastPage = Math.max(1, Math.ceil(total / pageSize));
 
   return (
     <div className="mx-auto max-w-4xl">
-      <h1 className="font-display text-heading">History</h1>
+      <h1 ref={headingRef} tabIndex={-1} className="font-display text-heading">
+        History
+      </h1>
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
       <p className="mt-1 text-meta text-ink-muted">
         Every service record, newest first. Filters stay in the address bar.
       </p>
@@ -97,9 +124,7 @@ export default function HistoryPage() {
         <HistoryFilterBar
           filters={filters}
           onChange={changeFilter}
-          onClear={() =>
-            applyFilters({ component: "", category: "", from: "", to: "", page: 1 })
-          }
+          onClear={() => applyFilters({ ...emptyFilters })}
         />
       </div>
 
@@ -118,9 +143,13 @@ export default function HistoryPage() {
             problem={
               recordsQuery.isError ? (recordsQuery.error as Error).message : null
             }
+            hasFilters={hasActiveFilters(filters)}
+            page={page}
+            lastPage={lastPage}
             onRetry={() => {
               void recordsQuery.refetch();
             }}
+            onFirstPage={() => applyFilters({ ...filters, page: 1 })}
             onEdit={(record) => {
               setEditing(record);
               setFormOpen(true);
@@ -133,7 +162,7 @@ export default function HistoryPage() {
         )}
       </div>
 
-      {recordsQuery.data ? (
+      {recordsQuery.data && page <= lastPage ? (
         <nav aria-label="History pages" className="mt-4 flex items-center gap-3">
           <button
             type="button"
@@ -145,12 +174,12 @@ export default function HistoryPage() {
             Previous
           </button>
           <span className="font-mono text-meta text-ink-muted tabular-nums">
-            Page {page} of {Math.max(1, Math.ceil(total / PAGE_SIZE))}
+            Page {page} of {lastPage}
           </span>
           <button
             type="button"
             aria-label="Next page"
-            disabled={page * PAGE_SIZE >= total}
+            disabled={page >= lastPage}
             onClick={() => applyFilters({ ...filters, page: page + 1 })}
             className="rounded-control border border-line px-3 py-1.5 text-meta disabled:opacity-50"
           >

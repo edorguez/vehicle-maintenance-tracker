@@ -9,7 +9,12 @@ type RecordTimelineProps = {
   records: RecordPage | undefined;
   pending: boolean;
   problem: string | null;
+  /** True when the URL narrows the list, which changes what "empty" means. */
+  hasFilters: boolean;
+  page: number;
+  lastPage: number;
   onRetry: () => void;
+  onFirstPage: () => void;
   onEdit: (record: ServiceRecordResponse) => void;
   onDelete: (record: ServiceRecordResponse) => void;
 };
@@ -19,7 +24,11 @@ export function RecordTimeline({
   records,
   pending,
   problem,
+  hasFilters,
+  page,
+  lastPage,
   onRetry,
+  onFirstPage,
   onEdit,
   onDelete,
 }: RecordTimelineProps) {
@@ -50,6 +59,36 @@ export function RecordTimeline({
   const total = Number(records?.total ?? 0);
 
   if (items.length === 0) {
+    // "Empty" has three different meanings and each one needs its own copy.
+    if (page > lastPage) {
+      return (
+        <div className="rounded-panel border border-line bg-panel p-6">
+          <p className="text-title">That page is empty.</p>
+          <p className="mt-1 text-meta text-ink-muted">
+            The history ends on page {lastPage}.
+          </p>
+          <button
+            type="button"
+            onClick={onFirstPage}
+            className="mt-3 rounded-control border border-line px-3 py-1.5 text-meta text-ink"
+          >
+            Back to page 1
+          </button>
+        </div>
+      );
+    }
+
+    if (hasFilters) {
+      return (
+        <div className="rounded-panel border border-line bg-panel p-6">
+          <p className="text-title">No records match these filters.</p>
+          <p className="mt-1 text-meta text-ink-muted">
+            Change the filters above, or clear them to see the whole history.
+          </p>
+        </div>
+      );
+    }
+
     return (
       <div className="rounded-panel border border-line bg-panel p-6">
         <p className="text-title">No service records yet.</p>

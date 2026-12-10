@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteRecord, loadRecords } from "@/features/history/api";
 import type { ServiceRecordResponse } from "@/lib/api-client";
+import { RECORD_MUTATION_KEYS } from "@/lib/query-keys";
 import HistoryPage from "./page";
 
 const navigation = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
@@ -67,11 +68,13 @@ function renderPage() {
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
 
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <HistoryPage />
     </QueryClientProvider>,
   );
+
+  return { client, ...view };
 }
 
 beforeEach(() => {
@@ -225,6 +228,38 @@ describe("HistoryPage", () => {
     expect(within(form).getByText("Editing Tire replacement")).toBeInTheDocument();
   });
 
+  it("says the filters matched nothing instead of claiming the history is empty", async () => {
+    search.value = "category=Inspection";
+    loadRecordsMock.mockResolvedValue(pageOf([], 0));
+
+    renderPage();
+
+    expect(
+      await screen.findByText("No records match these filters."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No service records yet.")).not.toBeInTheDocument();
+  });
+
+  it("explains a page past the end and offers the way back", async () => {
+    search.value = "page=3";
+    loadRecordsMock.mockResolvedValue({
+      items: [],
+      page: 3,
+      pageSize: 20,
+      total: 21,
+    });
+
+    renderPage();
+
+    expect(await screen.findByText("That page is empty.")).toBeInTheDocument();
+    expect(screen.getByText("The history ends on page 2.")).toBeInTheDocument();
+    expect(screen.queryByText(/Page 3 of/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to page 1" }));
+
+    expect(navigation.replace).toHaveBeenCalledWith("/history");
+  });
+
   it("asks for confirmation before deleting and keeps the record when cancelled", async () => {
     renderPage();
 
@@ -241,12 +276,17 @@ describe("HistoryPage", () => {
     expect(deleteRecordMock).not.toHaveBeenCalled();
   });
 
-  it("deletes the record and reloads the timeline", async () => {
+  it("deletes the record, refreshes every derived view and moves focus to the heading", async () => {
     deleteRecordMock.mockResolvedValue({ ok: true });
+    loadRecordsMock.mockResolvedValueOnce(pageOf());
 
-    renderPage();
+    const { client } = renderPage();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
 
     fireEvent.click(await screen.findByRole("button", { name: "Delete Tire replacement" }));
+
+    loadRecordsMock.mockResolvedValueOnce(pageOf([oil], 1));
+
     fireEvent.click(
       within(await screen.findByRole("dialog", { name: "Delete this record?" })).getByRole(
         "button",
@@ -257,12 +297,30 @@ describe("HistoryPage", () => {
     await waitFor(() => {
       expect(deleteRecordMock).toHaveBeenCalledWith(tires.id);
     });
+
+    // The removed row is gone, not just refetched.
     await waitFor(() => {
-      expect(loadRecordsMock).toHaveBeenCalledTimes(2);
+      expect(
+        screen.queryByRole("heading", { name: "Tire replacement" }),
+      ).not.toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole("heading", { name: "Oil change" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("1 record, newest first.")).toBeInTheDocument();
+
+    RECORD_MUTATION_KEYS.forEach((key) => {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: key });
     });
     expect(
       screen.queryByRole("dialog", { name: "Delete this record?" }),
     ).not.toBeInTheDocument();
+
+    // The trigger button is unmounted, so focus must not fall back to the body.
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { level: 1, name: "History" })).toHaveFocus();
+    });
+    expect(screen.getByText("Record deleted.")).toBeInTheDocument();
   });
 
   it("keeps the dialog open and explains a failed delete", async () => {

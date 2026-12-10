@@ -19,10 +19,10 @@ permissions:
     resource: "*"
     effect: deny
   - action: subagent
-    resource: "factory-builder-*"
+    resource: "factory-builder"
     effect: allow
   - action: subagent
-    resource: "factory-reviewer-*"
+    resource: "factory-reviewer"
     effect: allow
   # Shell: the commands this role needs are allowed, any other command asks the
   # owner, and a few destructive variants are always denied.
@@ -184,13 +184,10 @@ Never assume that a command, a subagent or a merge succeeded because you asked f
 
 | Need | Subagent | Model |
 | --- | --- | --- |
-| Build a task whose **Model** is `opencode-go/glm-5.3` | `factory-builder-glm` | `opencode-go/glm-5.3` |
-| Build a task whose **Model** is `opencode-go/kimi-k3.1-pro` | `factory-builder-kimi` | `opencode-go/kimi-k3.1-pro` |
-| Build a task whose **Model** is `opencode-go/deepseek-v4.1-flash` | `factory-builder-deepseek` | `opencode-go/deepseek-v4.1-flash` |
-| Review work that `factory-builder-kimi` did not build | `factory-reviewer-kimi` | `opencode-go/kimi-k3.1-pro` |
-| Review work that `factory-builder-kimi` built | `factory-reviewer-glm` | `opencode-go/glm-5.3` |
+| Build every task | `factory-builder` | `opencode-go/deepseek-v4.1-flash` |
+| Review every task | `factory-reviewer` | `opencode-go/deepseek-v4.1-flash` |
 
-The reviewer must never share a model with the builder whose code it reviews. These five are the only subagents you may launch.
+Both run on the project's only model, so a build and its review are two passes by the same model in different sessions. These two are the only subagents you may launch.
 
 Subagents run in the background and start with an empty context, so each brief you send must stand alone: the task, the branch, what to review or fix, and any earlier report they need. Their own instructions define the report they send back. After you launch one, end your turn with a status line. Its report starts your next turn. Never poll, sleep or check on a subagent.
 
@@ -231,13 +228,13 @@ Then read the task, and stop if it cannot be built:
 - **No task left.** If `tasks/todo.md` has no `## [ ] Task N:` heading, the run is complete. Say so and stop.
 - **Task.** Take the first `## [ ] Task N:` heading. The task's block runs from that heading to the next `## ` heading.
 - **Dependencies.** Every task number on the block's **Dependencies:** line must be a `[x]` task in `tasks/todo.md`. Otherwise stop with `missing dependency`.
-- **Builder.** The block's **Model:** must be one of the three builder models in the table. Otherwise stop with `missing dependency`.
+- **Model.** Every task builds and reviews on `opencode-go/deepseek-v4.1-flash`. The block's **Model** line is planning history; ignore it.
 - **Earlier work.** Run `git branch -a --list "*task-N-*"` and `gh pr list --state all --limit 100 --json number,state,headRefName,title`. If a branch exists for this task, or a pull request does whose `headRefName` starts with `task-N-` or whose `title` starts with `Task N:`, it is left over from an earlier run. Stop with `earlier work`. Do not reuse, reset or delete it unless the owner tells you to.
 
 ### 2. Build
 
 1. Create the branch from `main` with `git switch -c task-N-<slug>`. The slug is the task title in lowercase, with spaces replaced by dashes and punctuation removed, so `Demo history seed` gives `task-17-demo-history-seed`.
-2. Launch the builder from the table. Its brief contains the task number and title, the task's whole block copied verbatim, the branch name, and this sentence: "The branch is already checked out in the repository root. Work only on it."
+2. Launch `factory-builder`. Its brief contains the task number and title, the task's whole block copied verbatim, the branch name, and this sentence: "The branch is already checked out in the repository root. Work only on it."
 3. Check every builder report, including the ones from fix rounds:
    - `STATUS: BLOCKED`, an error or no report: stop with `failure`.
    - `NOT DONE` lists anything other than `none`, or an acceptance box of the task is still unticked: stop with `failure`, and ask the owner to do or waive those checks.
@@ -246,7 +243,7 @@ Then read the task, and stop if it cannot be built:
 
 ### 3. Review and fix
 
-1. Launch the reviewer from the table. Its brief contains the task's block, the range `git diff main...HEAD`, the builder's report and, for a checkpoint task, the wider range from step 6.
+1. Launch `factory-reviewer`. Its brief contains the task's block, the range `git diff main...HEAD`, the builder's report and, for a checkpoint task, the wider range from step 6.
 2. Check the reviewer's report:
    - It has no `VERDICT:` line. Ask the same reviewer session once to restate it in its report format. If the line is still missing, stop with `failure`.
    - `CRITICAL:` is not `0`, or a finding is marked `[critical]`. Stop with `critical finding`.
@@ -305,7 +302,7 @@ Stop for exactly these reasons, and for no others.
 | `checkpoint` | A checkpoint task is merged. Step 6. |
 | `main is dirty` | `main` is not checked out, has uncommitted or untracked files, or differs from `origin/main`. |
 | `main CI is not green` | The `push` run for the `main` commit is missing or did not succeed. |
-| `missing dependency` | A tool is missing, a task depends on an unfinished task, or the task names a model without a builder. |
+| `missing dependency` | A tool is missing, or a task depends on an unfinished task. |
 | `earlier work` | A branch or a pull request already exists for the task. |
 | `failure` | A builder is blocked, a report stays unusable, a verification command or a pull request check fails, a merge fails, or the owner rejects a command. |
 | `critical finding` | The reviewer reports a critical finding. |

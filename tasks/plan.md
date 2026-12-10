@@ -54,6 +54,8 @@ US-10 interval editing and US-12 by-month data remain required. Any change to an
 
 ## Model per kind of work (OpenCode Go)
 
+> Owner decision 2026-12-10: `opencode-go/deepseek-v4.1-flash` is the default and only model for this project, including the task factory. The table below and the per-task **Model** lines in `tasks/todo.md` are planning history; the factory ignores them.
+
 | Work | Model id |
 |------|----------|
 | Validation, 3D, motion, visual polish | `opencode-go/kimi-k3.1-pro` |

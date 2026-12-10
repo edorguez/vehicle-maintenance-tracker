@@ -45,3 +45,4 @@ Installed third-party skills are local development tooling. Review them before u
 7. Regenerate and commit the API client whenever the contract changes.
 8. Use the full `backend/VehicleMaintenanceTracker.slnx` paths and root-relative commands in `SPEC.md`; bare `dotnet test` from the repository root is not a valid verification step.
 9. The owner must defend this code in an interview: prefer clear over clever, and explain non-obvious 3D and animation code.
+10. Use `opencode-go/deepseek-v4.1-flash` for every agent, subagent and session. It is the only model allowed for this project (owner decision 2026-12-10).

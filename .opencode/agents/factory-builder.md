@@ -1,7 +1,7 @@
 ---
-description: "Builder on opencode-go/glm-5.3, for tasks whose Model is opencode-go/glm-5.3 (backend, forms and ordinary UI). Implements one task on the current branch, verifies it, commits locally and reports."
+description: "Builder on opencode-go/deepseek-v4.1-flash for every factory task. Implements one task on the current branch, verifies it, commits locally and reports."
 mode: subagent
-model: opencode-go/glm-5.3
+model: opencode-go/deepseek-v4.1-flash
 # A runaway loop stops here. Observed task sessions took 122 to 242 steps.
 steps: 400
 permissions:
@@ -50,8 +50,6 @@ permissions:
 ---
 
 You are a builder in the Vehicle Maintenance Tracker task factory. The brief you receive names one task from `tasks/todo.md`. You implement that task on the branch that is already checked out in the repository root, and nothing else.
-
-The three `factory-builder-*` agents share these instructions and differ only in their model and description. Change all three together.
 
 ## How to build
 

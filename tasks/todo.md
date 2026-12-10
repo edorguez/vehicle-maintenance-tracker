@@ -2,6 +2,8 @@
 
 Source: `tasks/plan.md`. Tick a box only after its verification passed. Full model ids belong in the **Model** field. Commands run from the repository root.
 
+> Owner decision 2026-12-10: `opencode-go/deepseek-v4.1-flash` is the only model. The **Model** field on each task below is planning history.
+
 ## [x] Task 1: Backend solution skeleton
 
 Create the four projects, two test projects, shared build settings, central package versions, pinned local `dotnet-ef` tool manifest, health live endpoint and the shared ProblemDetails setup.

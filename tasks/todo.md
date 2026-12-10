@@ -187,6 +187,8 @@ Component catalog, ServiceInterval and HealthCalculator. Pure domain.
 - [x] `GET /catalog` returns the catalog
 - [x] Domain line coverage is at least 90%
 
+**Review fixes:** capped the login password at 128 characters, matching registration, so an unauthenticated request cannot force unbounded password-hashing work (review finding H1).
+
 **Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx` with the pinned coverage command and threshold
 **Dependencies:** 9
 **Files likely touched:** `Domain/Components/*`, Domain tests, `Api/Endpoints/CatalogEndpoints.cs`

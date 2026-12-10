@@ -53,6 +53,29 @@ describe("LoginPage", () => {
     expect(navigation.replace).not.toHaveBeenCalled();
   });
 
+  it("shows the field errors the API returns for invalid input", async () => {
+    signInMock.mockResolvedValue({
+      ok: false,
+      status: 400,
+      problem: {
+        message: "One or more validation errors occurred.",
+        fieldErrors: { email: ["Enter a valid email address."] },
+      },
+    });
+    render(<LoginPage />);
+
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "not-an-email" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByText("Enter a valid email address.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Email")).toHaveAccessibleDescription(
+      "Enter a valid email address.",
+    );
+  });
+
   it("signs in as the demo user and opens the signed-in page", async () => {
     demoMock.mockResolvedValue({
       ok: true,

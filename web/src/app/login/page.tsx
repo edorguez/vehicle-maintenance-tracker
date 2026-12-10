@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { signIn, signInAsDemo } from "@/features/auth/api";
 import { Button, Field, FormProblem } from "@/features/auth/auth-form";
+import type { FieldErrors } from "@/features/auth/problem";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [pending, setPending] = useState(false);
 
   function openSignedInPage() {
@@ -22,6 +24,7 @@ export default function LoginPage() {
     event.preventDefault();
     setPending(true);
     setProblem(null);
+    setFieldErrors({});
 
     const result = await signIn(email, password);
 
@@ -32,11 +35,13 @@ export default function LoginPage() {
     }
 
     setProblem(result.problem.message);
+    setFieldErrors(result.problem.fieldErrors);
   }
 
   async function handleDemo() {
     setPending(true);
     setProblem(null);
+    setFieldErrors({});
 
     const result = await signInAsDemo();
 
@@ -72,6 +77,7 @@ export default function LoginPage() {
             autoComplete="email"
             value={email}
             onChange={setEmail}
+            errors={fieldErrors.email}
           />
           <Field
             id="password"
@@ -80,6 +86,7 @@ export default function LoginPage() {
             autoComplete="current-password"
             value={password}
             onChange={setPassword}
+            errors={fieldErrors.password}
           />
 
           <Button type="submit" pending={pending}>

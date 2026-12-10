@@ -84,10 +84,6 @@ export default function GaragePage() {
         </section>
 
         <div className="space-y-4">
-          {selected ? (
-            <ComponentDrawer component={selected} onClose={clearSelection} />
-          ) : null}
-
           <AttentionRail
             attention={health?.attention ?? null}
             pending={healthQuery.isPending}
@@ -103,6 +99,16 @@ export default function GaragePage() {
         problem={problem}
         onRetry={retry}
       />
+
+      {/* Fixed overlays sit outside the flow container: a `space-y` wrapper
+          would add a bottom margin and lift the bottom sheet off the edge. */}
+      {selected ? (
+        <ComponentDrawer
+          component={selected}
+          currentMileage={Number(health?.currentMileage ?? 0)}
+          onClose={clearSelection}
+        />
+      ) : null}
     </div>
   );
 }

@@ -23,6 +23,8 @@ type LogServiceFormProps = {
   /** Present when the history screen opens the form to correct a record. */
   record?: ServiceRecordResponse;
   defaultMileage?: number;
+  /** Present when the garage drawer logs service for one component. */
+  defaultComponentKeys?: string[];
 };
 
 const COMPONENT_GROUPS = [
@@ -41,6 +43,7 @@ function utcToday(): string {
 function defaultValuesFor(
   record?: ServiceRecordResponse,
   defaultMileage?: number,
+  defaultComponentKeys: string[] = [],
 ): RecordFormValues {
   if (record) {
     return {
@@ -63,7 +66,7 @@ function defaultValuesFor(
     cost: 0,
     shop: "",
     notes: "",
-    componentKeys: [],
+    componentKeys: defaultComponentKeys,
   };
 }
 
@@ -150,6 +153,7 @@ export function LogServiceForm({
   onOpenChange,
   record,
   defaultMileage,
+  defaultComponentKeys,
 }: LogServiceFormProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -161,6 +165,7 @@ export function LogServiceForm({
             onOpenChange={onOpenChange}
             record={record}
             defaultMileage={defaultMileage}
+            defaultComponentKeys={defaultComponentKeys}
           />
         </Dialog.Content>
       </Dialog.Portal>
@@ -172,10 +177,12 @@ function LogServiceFields({
   onOpenChange,
   record,
   defaultMileage,
+  defaultComponentKeys,
 }: {
   onOpenChange: (open: boolean) => void;
   record?: ServiceRecordResponse;
   defaultMileage?: number;
+  defaultComponentKeys?: string[];
 }) {
   const queryClient = useQueryClient();
   const [problem, setProblem] = useState<string | null>(null);
@@ -195,7 +202,7 @@ function LogServiceFields({
     formState: { errors, isSubmitting },
   } = useForm<RecordFormValues>({
     resolver: zodResolver(recordFormSchema),
-    defaultValues: defaultValuesFor(record, defaultMileage),
+    defaultValues: defaultValuesFor(record, defaultMileage, defaultComponentKeys),
   });
 
   const onSubmit = handleSubmit(async (values) => {

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentHealthResponse, ServiceRecordResponse } from "@/lib/api-client";
+import { loadCatalog } from "@/features/history/api";
 import { loadComponentHistory } from "../history";
 import { ComponentDrawer } from "./component-drawer";
 
@@ -9,7 +10,40 @@ vi.mock("../history", () => ({
   loadComponentHistory: vi.fn(),
 }));
 
+// The drawer's Log service action opens the shared log-service dialog, which
+// reads the fixed catalog once and writes through the history API.
+vi.mock("@/features/history/api", () => ({
+  createRecord: vi.fn(),
+  updateRecord: vi.fn(),
+  loadCatalog: vi.fn(),
+}));
+
 const loadHistoryMock = vi.mocked(loadComponentHistory);
+const loadCatalogMock = vi.mocked(loadCatalog);
+
+const catalog = [
+  {
+    key: "tires",
+    name: "Tires and wheels",
+    group: "part",
+    defaultIntervalMiles: 6_000,
+    defaultIntervalMonths: 6,
+  },
+  {
+    key: "engine-oil",
+    name: "Engine oil",
+    group: "fluid",
+    defaultIntervalMiles: 5_000,
+    defaultIntervalMonths: 6,
+  },
+  {
+    key: "seats",
+    name: "Seats",
+    group: "untracked",
+    defaultIntervalMiles: null,
+    defaultIntervalMonths: null,
+  },
+];
 
 function trackedComponent(overrides: Partial<ComponentHealthResponse> = {}): ComponentHealthResponse {
   return {
@@ -72,15 +106,21 @@ function renderDrawer(
 
   render(
     <QueryClientProvider client={client}>
-      <ComponentDrawer component={component} onClose={onClose} />
+      <ComponentDrawer
+        component={component}
+        currentMileage={52_300}
+        onClose={onClose}
+      />
     </QueryClientProvider>,
   );
 
-  return { onClose };
+  return { client, onClose };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  loadHistoryMock.mockResolvedValue({ items: [], total: 0 });
+  loadCatalogMock.mockResolvedValue(catalog);
 });
 
 describe("ComponentDrawer", () => {
@@ -105,8 +145,6 @@ describe("ComponentDrawer", () => {
   });
 
   it("moves focus into the named region when it opens", () => {
-    loadHistoryMock.mockResolvedValue({ items: [], total: 0 });
-
     renderDrawer(trackedComponent());
 
     expect(screen.getByRole("region", { name: "Tires and wheels" })).toHaveFocus();
@@ -128,9 +166,7 @@ describe("ComponentDrawer", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows untracked parts as Untracked and without a service interval", async () => {
-    loadHistoryMock.mockResolvedValue({ items: [], total: 0 });
-
+  it("shows untracked parts as Untracked, without interval, report or interval actions", async () => {
     renderDrawer(untrackedComponent);
 
     const drawer = screen.getByRole("region", { name: "Seats" });
@@ -138,6 +174,11 @@ describe("ComponentDrawer", () => {
     expect(within(drawer).getByText("Untracked")).toBeInTheDocument();
     expect(within(drawer).getByText("No service interval")).toBeInTheDocument();
     expect(within(drawer).queryByText(/Last serviced/)).not.toBeInTheDocument();
+    // Untracked components keep their history and can be tagged on a record,
+    // but they have no status to repair and no interval to tune.
+    expect(within(drawer).getByRole("button", { name: "Log service" })).toBeInTheDocument();
+    expect(within(drawer).queryByRole("button", { name: "Report a problem" })).not.toBeInTheDocument();
+    expect(within(drawer).queryByRole("link", { name: "Edit interval" })).not.toBeInTheDocument();
     expect(await within(drawer).findByText("No history yet. Log your first service.")).toBeInTheDocument();
   });
 
@@ -164,8 +205,6 @@ describe("ComponentDrawer", () => {
   });
 
   it("links to the full history for this component", () => {
-    loadHistoryMock.mockResolvedValue({ items: [], total: 0 });
-
     renderDrawer(trackedComponent());
 
     expect(screen.getByRole("link", { name: "View all in history" })).toHaveAttribute(
@@ -174,9 +213,34 @@ describe("ComponentDrawer", () => {
     );
   });
 
-  it("closes with the button and with Escape", async () => {
-    loadHistoryMock.mockResolvedValue({ items: [], total: 0 });
+  it("offers Log service, Report a problem and an interval link for a tracked component", () => {
+    renderDrawer(trackedComponent());
 
+    const drawer = screen.getByRole("region", { name: "Tires and wheels" });
+
+    expect(within(drawer).getByRole("button", { name: "Log service" })).toBeInTheDocument();
+    expect(within(drawer).getByRole("button", { name: "Report a problem" })).toBeInTheDocument();
+    // US-10: intervals are tuned on Settings, at the control for this component.
+    expect(within(drawer).getByRole("link", { name: "Edit interval" })).toHaveAttribute(
+      "href",
+      "/settings#interval-tires",
+    );
+  });
+
+  it("logs service for this component through the shared form", async () => {
+    renderDrawer(trackedComponent());
+
+    fireEvent.click(screen.getByRole("button", { name: "Log service" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Log service" });
+
+    expect(await within(dialog).findByLabelText("Tires and wheels")).toBeChecked();
+    expect(within(dialog).getByLabelText("Engine oil")).not.toBeChecked();
+    // The drawer knows the car's mileage, so the form opens at today's reading.
+    expect(within(dialog).getByLabelText("Mileage (mi)")).toHaveValue(52_300);
+  });
+
+  it("closes with the button and with Escape", () => {
     const { onClose } = renderDrawer(trackedComponent());
 
     fireEvent.click(screen.getByRole("button", { name: "Close component details" }));
@@ -187,8 +251,6 @@ describe("ComponentDrawer", () => {
   });
 
   it("leaves an Escape already handled by an open dialog to that dialog", () => {
-    loadHistoryMock.mockResolvedValue({ items: [], total: 0 });
-
     const { onClose } = renderDrawer(trackedComponent());
     const handled = new KeyboardEvent("keydown", {
       key: "Escape",

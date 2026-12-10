@@ -39,6 +39,14 @@ public static class VehicleEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        group.MapPut("/odometer", UpdateOdometerAsync)
+            .WithName("UpdateOdometer")
+            .WithSummary("Correct the signed-in account's odometer reading")
+            .Produces<VehicleResponse>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         return app;
     }
 
@@ -126,6 +134,44 @@ public static class VehicleEndpoints
             ownerId,
             ToDetails(request.Make, request.Model, request.Year, request.Nickname, request.Plate, request.Vin, request.Notes),
             cancellationToken);
+
+        if (result is { Status: VehicleWriteStatus.Success, Vehicle: { } vehicle })
+        {
+            return TypedResults.Ok(ToResponse(vehicle));
+        }
+
+        if (result.Status == VehicleWriteStatus.Invalid)
+        {
+            return TypedResults.ValidationProblem(ToValidationErrors(result));
+        }
+
+        return VehicleNotFound(context);
+    }
+
+    private static async Task<
+        Results<Ok<VehicleResponse>, ValidationProblem, ProblemHttpResult, UnauthorizedHttpResult>>
+        UpdateOdometerAsync(
+            UpdateOdometerRequest request,
+            ClaimsPrincipal principal,
+            HttpContext context,
+            UpdateOdometer updateOdometer,
+            CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(principal, out var ownerId))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        if (request.Mileage is not int mileage)
+        {
+            return TypedResults.ValidationProblem(
+                new Dictionary<string, string[]>
+                {
+                    ["mileage"] = ["Mileage is required."],
+                });
+        }
+
+        var result = await updateOdometer.ExecuteAsync(ownerId, mileage, cancellationToken);
 
         if (result is { Status: VehicleWriteStatus.Success, Vehicle: { } vehicle })
         {

@@ -25,6 +25,11 @@ public sealed class VehicleSecurityTests(AuthDatabaseFixture database)
         using var update = await VehicleTestClient.UpdateAsync(client, VehicleTestClient.Body());
         Assert.Equal(HttpStatusCode.Unauthorized, update.StatusCode);
         Assert.False((int)update.StatusCode is >= 300 and < 400);
+
+        using var odometer = await VehicleTestClient.UpdateOdometerAsync(
+            client, new GameObject { ["mileage"] = 54_100 });
+        Assert.Equal(HttpStatusCode.Unauthorized, odometer.StatusCode);
+        Assert.False((int)odometer.StatusCode is >= 300 and < 400);
     }
 
     [Fact]
@@ -56,6 +61,25 @@ public sealed class VehicleSecurityTests(AuthDatabaseFixture database)
 
         client.DefaultRequestHeaders.Remove(AuthTestClient.CsrfHeaderName);
         using var response = await VehicleTestClient.UpdateAsync(client, VehicleTestClient.Body());
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateOdometer_WithoutCsrfHeader_Returns403EvenWhenSignedIn()
+    {
+        using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+        await VehicleTestClient.RegisterAsync(client, "csrf-odometer");
+        using (var created = await VehicleTestClient.CreateAsync(client, VehicleTestClient.Body()))
+        {
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        }
+
+        client.DefaultRequestHeaders.Remove(AuthTestClient.CsrfHeaderName);
+        using var response = await VehicleTestClient.UpdateOdometerAsync(
+            client, new GameObject { ["mileage"] = 54_100 });
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }

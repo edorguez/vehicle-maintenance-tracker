@@ -39,6 +39,7 @@ builder.Services.AddScoped<IVehicleRepository, VehicleRepository>();
 builder.Services.AddScoped<CreateVehicle>();
 builder.Services.AddScoped<GetVehicle>();
 builder.Services.AddScoped<UpdateVehicle>();
+builder.Services.AddScoped<UpdateOdometer>();
 
 builder.Services.AddAuthorization();
 

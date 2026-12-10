@@ -37,7 +37,7 @@ public sealed class ServiceRecordTests
         Assert.Equal(540.00m, record.Cost);
         Assert.Equal("Main Street Tire", record.Shop);
         Assert.Equal("Replaced all four", record.Notes);
-        Assert.Equal(["tires", "brakes"], record.ComponentKeys);
+        Assert.Equal(["brakes", "tires"], record.ComponentKeys);
         Assert.Equal(Now, record.CreatedAt);
         Assert.Equal(Now, record.UpdatedAt);
     }
@@ -81,11 +81,11 @@ public sealed class ServiceRecordTests
     }
 
     [Fact]
-    public void Create_TrimsComponentKeysAndKeepsTheirOrder()
+    public void Create_TrimsComponentKeysAndReturnsThemInKeyOrder()
     {
         var record = CreateValid(componentKeys: [" tires ", "engine-oil"]);
 
-        Assert.Equal(["tires", "engine-oil"], record.ComponentKeys);
+        Assert.Equal(["engine-oil", "tires"], record.ComponentKeys);
     }
 
     [Theory]
@@ -285,7 +285,7 @@ public sealed class ServiceRecordTests
 
         var record = CreateValid(componentKeys: keys);
 
-        Assert.Equal(keys, record.ComponentKeys);
+        Assert.Equal(keys.OrderBy(key => key, StringComparer.Ordinal), record.ComponentKeys);
     }
 
     private static ServiceRecord CreateValid(

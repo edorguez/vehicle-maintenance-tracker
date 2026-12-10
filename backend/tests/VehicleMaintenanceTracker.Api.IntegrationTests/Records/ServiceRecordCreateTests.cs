@@ -131,7 +131,29 @@ public sealed class ServiceRecordCreateTests(AuthDatabaseFixture database)
         Assert.Equal("Tire replacement", record.Title);
         Assert.Null(record.Shop);
         Assert.Null(record.Notes);
-        Assert.Equal(["tires", "engine-oil"], record.ComponentKeys);
+        Assert.Equal(["engine-oil", "tires"], record.ComponentKeys);
+    }
+
+    [Fact]
+    public async Task Create_AndListReturnComponentKeysInTheSameOrder()
+    {
+        using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+        await ServiceRecordTestClient.RegisterWithVehicleAsync(client, "record-key-order");
+
+        using var created = await ServiceRecordTestClient.CreateAsync(
+            client,
+            ServiceRecordTestClient.Body(
+                ("componentKeys", new[] { "tires", "brakes", "engine-oil" })));
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var createdRecord = await ServiceRecordTestClient.ReadRecordAsync(created);
+        Assert.Equal(["brakes", "engine-oil", "tires"], createdRecord.ComponentKeys);
+
+        using var listed = await ServiceRecordTestClient.ListAsync(client);
+        var page = await ServiceRecordTestClient.ReadPageAsync(listed);
+        Assert.Equal(createdRecord.ComponentKeys, Assert.Single(page.Items).ComponentKeys);
     }
 
     [Fact]

@@ -44,9 +44,15 @@ public sealed class ServiceRecord
     /// <summary>The join rows that docs/domain.md stores in service_record_components.</summary>
     public List<ServiceRecordComponent> Components { get; private set; } = [];
 
-    /// <summary>The wire shape: component keys in the order the user picked them.</summary>
+    /// <summary>
+    /// The wire shape: component keys sorted ordinally, so a create response and
+    /// a later list response cannot disagree about order.
+    /// </summary>
     public IReadOnlyList<string> ComponentKeys =>
-        Components.Select(component => component.ComponentKey).ToArray();
+        Components
+            .Select(component => component.ComponentKey)
+            .OrderBy(key => key, StringComparer.Ordinal)
+            .ToArray();
 
     public static ServiceRecord Create(
         Guid id,

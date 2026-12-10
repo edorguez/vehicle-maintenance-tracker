@@ -21,6 +21,16 @@ type ComponentDrawerProps = {
 };
 
 /**
+ * A confirmation belongs in the live region only while it is still true. Once a
+ * later service clears the problem, "marked as needing repair" must go quiet
+ * instead of contradicting the status above it.
+ */
+type Announcement = {
+  when: "needs-repair" | "no-issue";
+  text: string;
+};
+
+/**
  * DESIGN.md garage: selecting a component opens a right drawer with its status,
  * last service, due, spend, history, Log service, Report a problem (or the open
  * problem with a delete action) and an Edit interval link. Below 900px the same
@@ -45,11 +55,12 @@ export function ComponentDrawer({ component, currentMileage, onClose }: Componen
   const [deletingIssue, setDeletingIssue] = useState(false);
   const [deletePending, setDeletePending] = useState(false);
   const [deleteProblemMessage, setDeleteProblemMessage] = useState<string | null>(null);
-  const [announcement, setAnnouncement] = useState("");
+  const [announcement, setAnnouncement] = useState<Announcement | null>(null);
 
-  // The drawer is rendered before the panel in DOM order, so focus it on open:
-  // a keyboard or screen-reader user hears the named region and can tab through
-  // it instead of silently missing that details appeared.
+  // Focus the drawer on open: a keyboard or screen-reader user hears the named
+  // region and can tab through it instead of silently missing that details
+  // appeared. (It renders last in the page so the fixed panel stays out of the
+  // grid's flow, which is why it cannot rely on reading order.)
   useEffect(() => {
     drawerRef.current?.focus();
   }, []);
@@ -97,7 +108,10 @@ export function ComponentDrawer({ component, currentMileage, onClose }: Componen
 
     refocusOnHealthChange.current = true;
     setReporting(false);
-    setAnnouncement(`${component.name} is now marked as needing repair.`);
+    setAnnouncement({
+      when: "needs-repair",
+      text: `${component.name} is now marked as needing repair.`,
+    });
     // Status is calculated on read: refetch instead of copying the issue locally.
     void queryClient.invalidateQueries({ queryKey: queryKeys.health });
   }
@@ -120,7 +134,10 @@ export function ComponentDrawer({ component, currentMileage, onClose }: Componen
 
     refocusOnHealthChange.current = true;
     setDeletingIssue(false);
-    setAnnouncement(`The problem report for ${component.name} was deleted.`);
+    setAnnouncement({
+      when: "no-issue",
+      text: `The problem report for ${component.name} was deleted.`,
+    });
     void queryClient.invalidateQueries({ queryKey: queryKeys.health });
   }
 
@@ -164,7 +181,7 @@ export function ComponentDrawer({ component, currentMileage, onClose }: Componen
         {/* Mounted before it changes so the report and delete results are
             announced politely instead of silently. */}
         <p role="status" aria-label="Component status updates" className="sr-only">
-          {announcement}
+          {announcementText(announcement, component)}
         </p>
 
         {untracked ? (
@@ -260,6 +277,9 @@ export function ComponentDrawer({ component, currentMileage, onClose }: Componen
           {untracked ? null : (
             <Link
               href={settingsIntervalHref(component.key)}
+              // Task 21 owns /settings. Prefetching a route that does not exist
+              // yet logs a 404 on every drawer open, so the link waits for a click.
+              prefetch={false}
               className="rounded-control border border-line px-3 py-1.5 text-meta text-ink hover:border-scan"
             >
               Edit interval
@@ -383,6 +403,22 @@ function ComponentHistory({ componentKey }: { componentKey: string }) {
  */
 function settingsIntervalHref(key: string): string {
   return `/settings#interval-${key}`;
+}
+
+/** Only announce a confirmation while the status it describes still holds. */
+function announcementText(
+  announcement: Announcement | null,
+  component: ComponentHealthResponse,
+): string {
+  if (announcement === null) {
+    return "";
+  }
+
+  if (announcement.when === "needs-repair") {
+    return component.status === "NeedsRepair" ? announcement.text : "";
+  }
+
+  return component.openIssue === null ? announcement.text : "";
 }
 
 function lastServiced(component: ComponentHealthResponse): string {

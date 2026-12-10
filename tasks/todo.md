@@ -328,18 +328,18 @@ Replace the fixture; sync hover and selection between the car, list and untracke
 **Files likely touched:** `features/garage/three/*`, store, page
 **Scope:** M · **Model:** `opencode-go/kimi-k3.1-pro`
 
-## [ ] Task 20: Component drawer
+## [x] Task 20: Component drawer
 
 Details, history, log service for this component, report/manage problem and interval link.
 
 > Task 19 left the selection surface as an inline card above the attention rail. This task must turn it into the `DESIGN.md` right drawer (bottom sheet below 900px) instead of layering actions onto the card, per the Task 19 review.
 
 **Acceptance criteria:**
-- [ ] Saving updates car, list and rail without reload
-- [ ] Report problem turns the part Needs repair
-- [ ] Open-issue details and delete/resolve action exist
-- [ ] Edit interval links to the relevant Settings control
-- [ ] Untracked components show history but no Report problem action
+- [x] Saving updates car, list and rail without reload
+- [x] Report problem turns the part Needs repair
+- [x] Open-issue details and delete/resolve action exist
+- [x] Edit interval links to the relevant Settings control
+- [x] Untracked components show history but no Report problem action
 
 **Verification:** Manual flows 1 and 3 from SPEC; component tests
 **Dependencies:** 14, 19

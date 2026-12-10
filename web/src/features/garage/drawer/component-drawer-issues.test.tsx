@@ -61,13 +61,18 @@ function renderDrawer(health: ComponentHealthResponse) {
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
 
-  render(
-    <QueryClientProvider client={client}>
-      <ComponentDrawer component={health} currentMileage={52_300} onClose={vi.fn()} />
-    </QueryClientProvider>,
-  );
+  function view(component: ComponentHealthResponse) {
+    return (
+      <QueryClientProvider client={client}>
+        <ComponentDrawer component={component} currentMileage={52_300} onClose={vi.fn()} />
+      </QueryClientProvider>
+    );
+  }
 
-  return { client };
+  const { rerender } = render(view(health));
+
+  // Stands in for the health refetch that follows a report or a delete.
+  return { client, rerender: (next: ComponentHealthResponse) => rerender(view(next)) };
 }
 
 async function openReportDialog() {
@@ -88,7 +93,7 @@ beforeEach(() => {
 
 describe("ComponentDrawer problem reports", () => {
   it("reports the typed problem and refreshes health so the part turns Needs repair", async () => {
-    const { client } = renderDrawer(component());
+    const { client, rerender } = renderDrawer(component());
     const invalidate = vi.spyOn(client, "invalidateQueries");
 
     const dialog = await openReportDialog();
@@ -108,9 +113,18 @@ describe("ComponentDrawer problem reports", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
-    expect(
-      screen.getByRole("status", { name: "Component status updates" }),
-    ).toHaveTextContent("Tires and wheels is now marked as needing repair.");
+
+    rerender(component({ status: "NeedsRepair", openIssue }));
+
+    const updates = screen.getByRole("status", { name: "Component status updates" });
+
+    expect(updates).toHaveTextContent("Tires and wheels is now marked as needing repair.");
+
+    // Once a service clears the problem the confirmation must stop claiming it.
+    rerender(component({ status: "Good" }));
+
+    expect(updates).toHaveTextContent("");
+    expect(updates.textContent).toBe("");
   });
 
   it("refuses to report a problem without a description", async () => {
@@ -161,7 +175,7 @@ describe("ComponentDrawer problem reports", () => {
   });
 
   it("deletes the open problem after confirmation and refreshes health", async () => {
-    const { client } = renderDrawer(component({ status: "NeedsRepair", openIssue }));
+    const { client, rerender } = renderDrawer(component({ status: "NeedsRepair", openIssue }));
     const invalidate = vi.spyOn(client, "invalidateQueries");
 
     fireEvent.click(screen.getByRole("button", { name: "Delete report" }));
@@ -177,6 +191,9 @@ describe("ComponentDrawer problem reports", () => {
     await waitFor(() => {
       expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.health });
     });
+
+    rerender(component({ status: "Overdue" }));
+
     expect(
       screen.getByRole("status", { name: "Component status updates" }),
     ).toHaveTextContent("The problem report for Tires and wheels was deleted.");

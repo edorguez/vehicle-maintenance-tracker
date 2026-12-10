@@ -42,6 +42,18 @@
     color-scheme: dark;
   }
 
+  /* DESIGN.md motion scenes own their first frame: the prerendered markup holds
+     the hidden state until useGSAP starts the timeline in a layout effect, so a
+     hard load never paints the finished scene and then rewinds it.
+     Source: https://gsap.com/resources/fouc (noscript fallback lives in the page). */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-motion="initial"] [data-draw],
+    [data-motion="initial"] [data-headline],
+    [data-motion="initial"] [data-reveal] {
+      opacity: 0;
+    }
+  }
+
   body {
     background-color: var(--color-bay);
     color: var(--color-ink);

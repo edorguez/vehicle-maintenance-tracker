@@ -1,5 +1,9 @@
 "use client";
 
+import { useGSAP } from "@gsap/react";
+import { gsap } from "gsap";
+import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
+import { SplitText } from "gsap/SplitText";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -7,87 +11,31 @@ import { Button, Field, FormProblem } from "@/components/ui/form";
 import { signIn, signInAsDemo } from "@/features/auth/api";
 import { CarOutline } from "@/features/auth/car-outline";
 import type { FieldErrors } from "@/features/auth/problem";
-import {
-  motionPresets,
-  playSteps,
-  useMotionTimeline,
-  usePrefersReducedMotion,
-  type MotionRun,
-  type MotionStep,
-} from "@/lib/motion";
+import { motionPresets, prefersReducedMotion } from "@/lib/motion";
 
 /**
- * DESIGN.md "Login enters": the outline draws, the headline reveals, the form
- * fields stagger. Every step animates opacity or a transform on the finished
- * layout, so the form is focusable and typeable from the first frame.
+ * DESIGN.md "Sign in": one scan line sweeps, then the view hands over to the
+ * garage. The tween resolves on completion or interruption so a route change
+ * can never leave the handover suspended.
  */
-function entranceSteps(scene: HTMLElement | null, reducedMotion: boolean): MotionStep[] {
-  if (!scene || reducedMotion) {
-    return [];
-  }
+function playIgnition(scanLine: HTMLElement): Promise<void> {
+  const { ignition } = motionPresets.login;
 
-  const { ease, login } = motionPresets;
-  const steps: MotionStep[] = [];
-
-  for (const path of scene.querySelectorAll("[data-draw]")) {
-    steps.push({
-      target: path,
-      keyframes: [{ strokeDashoffset: "1" }, { strokeDashoffset: "0" }],
-      duration: login.outline.duration,
-      easing: ease,
-    });
-  }
-
-  scene.querySelectorAll("[data-headline] span").forEach((word, index) => {
-    steps.push(
-      revealStep(
-        word,
-        login.headline.delay + index * login.headline.stagger,
-        login.headline.duration,
-      ),
-    );
+  return new Promise((resolve) => {
+    gsap
+      .timeline({ onComplete: resolve, onInterrupt: resolve })
+      .fromTo(
+        scanLine,
+        { y: 0, autoAlpha: 0 },
+        { y: "35vh", autoAlpha: 0.9, duration: ignition.duration * 0.35, ease: "none" },
+      )
+      .to(scanLine, {
+        y: "100vh",
+        autoAlpha: 0,
+        duration: ignition.duration * 0.65,
+        ease: "none",
+      });
   });
-
-  scene.querySelectorAll("[data-stagger]").forEach((field, index) => {
-    steps.push(
-      revealStep(field, login.field.delay + index * login.field.stagger, login.field.duration),
-    );
-  });
-
-  return steps;
-}
-
-function revealStep(target: Element, delay: number, duration: number): MotionStep {
-  return {
-    target,
-    keyframes: [
-      { opacity: 0, transform: "translateY(0.5rem)" },
-      { opacity: 1, transform: "translateY(0)" },
-    ],
-    duration,
-    delay,
-    easing: motionPresets.ease,
-  };
-}
-
-/** DESIGN.md "Sign in": one scan line sweeps, then the view hands over to the garage. */
-function ignitionSteps(scanLine: HTMLElement | null): MotionStep[] {
-  if (!scanLine) {
-    return [];
-  }
-
-  return [
-    {
-      target: scanLine,
-      keyframes: [
-        { transform: "translateY(0)", opacity: 0 },
-        { transform: "translateY(50vh)", opacity: 0.9, offset: 0.35 },
-        { transform: "translateY(100vh)", opacity: 0 },
-      ],
-      duration: motionPresets.login.ignition.duration,
-      easing: motionPresets.linear,
-    },
-  ];
 }
 
 export default function LoginPage() {
@@ -99,19 +47,85 @@ export default function LoginPage() {
   const [pending, setPending] = useState(false);
   const sceneRef = useRef<HTMLDivElement>(null);
   const scanLineRef = useRef<HTMLDivElement>(null);
-  const ignitionRef = useRef<MotionRun | null>(null);
   const mountedRef = useRef(true);
-  const reducedMotion = usePrefersReducedMotion();
 
-  useMotionTimeline(() => entranceSteps(sceneRef.current, reducedMotion));
+  const { contextSafe } = useGSAP(
+    () => {
+      const scene = sceneRef.current;
+      if (!scene) {
+        return;
+      }
 
-  // A route change (or a fast back button) must not leave the sweep running.
+      gsap.registerPlugin(DrawSVGPlugin, SplitText);
+      const mm = gsap.matchMedia();
+
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        // The prerendered markup is hidden by globals.css until this line runs;
+        // GSAP applies the first keyframe in the same layout effect, so the
+        // finished scene is never painted and then rewound.
+        scene.dataset.motion = "running";
+
+        const headlineElement = scene.querySelector<HTMLElement>("[data-headline]");
+        const headline = headlineElement
+          ? SplitText.create(headlineElement, { type: "words", aria: "auto" })
+          : null;
+
+        const timeline = gsap.timeline({
+          defaults: { ease: motionPresets.ease },
+          onComplete: () => {
+            scene.dataset.motion = "done";
+            headline?.revert();
+          },
+        });
+
+        timeline.fromTo(
+          scene.querySelectorAll("[data-draw]"),
+          { drawSVG: "0%" },
+          {
+            drawSVG: "100%",
+            duration: motionPresets.login.outline.duration,
+            ease: motionPresets.drawEase,
+          },
+          0,
+        );
+
+        if (headline) {
+          timeline.from(
+            headline.words,
+            {
+              opacity: 0,
+              y: 12,
+              duration: motionPresets.login.headline.duration,
+              stagger: motionPresets.login.headline.stagger,
+            },
+            motionPresets.login.headline.delay,
+          );
+        }
+
+        timeline.from(
+          scene.querySelectorAll("[data-reveal]"),
+          {
+            opacity: 0,
+            y: 8,
+            duration: motionPresets.login.field.duration,
+            stagger: motionPresets.login.field.stagger,
+          },
+          motionPresets.login.field.delay,
+        );
+      });
+
+      mm.add("(prefers-reduced-motion: reduce)", () => {
+        scene.dataset.motion = "done";
+      });
+    },
+    { scope: sceneRef },
+  );
+
   useEffect(() => {
     mountedRef.current = true;
 
     return () => {
       mountedRef.current = false;
-      ignitionRef.current?.cancel();
     };
   }, []);
 
@@ -121,13 +135,18 @@ export default function LoginPage() {
   }
 
   async function handOverToGarage() {
-    if (!reducedMotion) {
-      const run = playSteps(ignitionSteps(scanLineRef.current));
-      ignitionRef.current = run;
-      // playSteps never rejects, even when unmount cancels the sweep.
-      await run.finished;
-      ignitionRef.current = null;
-    }
+    // contextSafe is called at click time so the swept tween joins the scene's
+    // context and is killed on unmount instead of outliving the page.
+    const sweep = contextSafe(async () => {
+      const scanLine = scanLineRef.current;
+
+      // The sweep is motion, so reduced motion goes straight to the garage.
+      if (!prefersReducedMotion() && scanLine) {
+        await playIgnition(scanLine);
+      }
+    });
+
+    await sweep();
 
     if (mountedRef.current) {
       openSignedInPage();
@@ -172,6 +191,7 @@ export default function LoginPage() {
     <main className="relative min-h-dvh bg-bay text-ink">
       <div
         ref={sceneRef}
+        data-motion="initial"
         className="mx-auto grid min-h-dvh w-full max-w-5xl items-center gap-10 p-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-16"
       >
         <div className="order-2 space-y-4 lg:order-1">
@@ -185,8 +205,7 @@ export default function LoginPage() {
               Vehicle Maintenance Tracker
             </p>
             <h1 className="text-heading" data-headline>
-              <span className="inline-block">Sign</span>{" "}
-              <span className="inline-block">in</span>
+              Sign in
             </h1>
             <p className="text-meta text-ink-muted">
               Maintenance history and car health at a glance.
@@ -196,7 +215,7 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             {problem ? <FormProblem>{problem}</FormProblem> : null}
 
-            <div data-stagger>
+            <div data-reveal>
               <Field
                 id="email"
                 label="Email"
@@ -207,7 +226,7 @@ export default function LoginPage() {
                 errors={fieldErrors.email}
               />
             </div>
-            <div data-stagger>
+            <div data-reveal>
               <Field
                 id="password"
                 label="Password"
@@ -219,14 +238,14 @@ export default function LoginPage() {
               />
             </div>
 
-            <div data-stagger>
+            <div data-reveal>
               <Button type="submit" pending={pending}>
                 Sign in
               </Button>
             </div>
           </form>
 
-          <div className="space-y-3 border-t border-line pt-4" data-stagger>
+          <div className="space-y-3 border-t border-line pt-4" data-reveal>
             <Button variant="primary" pending={pending} onClick={handleDemo}>
               Explore demo
             </Button>
@@ -243,9 +262,15 @@ export default function LoginPage() {
       {/* Signature scan line from DESIGN.md; it only appears during the ignition sweep. */}
       <div
         ref={scanLineRef}
+        data-scan-line
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 z-50 h-px bg-scan opacity-0"
       />
+
+      {/* The entrance holds its first frame in CSS; without JavaScript, show it. */}
+      <noscript>
+        <style>{`[data-motion] [data-draw],[data-motion] [data-headline],[data-motion] [data-reveal]{opacity:1}`}</style>
+      </noscript>
     </main>
   );
 }

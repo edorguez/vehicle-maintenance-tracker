@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { gsap } from "gsap";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { signIn, signInAsDemo } from "@/features/auth/api";
 import LoginPage from "./page";
 
@@ -17,22 +18,38 @@ vi.mock("@/features/auth/api", () => ({
 const signInMock = vi.mocked(signIn);
 const demoMock = vi.mocked(signInAsDemo);
 
-type StubAnimation = { cancel: ReturnType<typeof vi.fn>; finished: Promise<void> };
-
-const nativeAnimate = Element.prototype.animate;
 const nativeMatchMedia = window.matchMedia;
+
+const demoUser = {
+  id: "019b0000-0000-7000-8000-000000000000",
+  email: "demo@example.com",
+  displayName: "Demo Driver",
+  hasVehicle: true,
+  isDemo: true,
+};
+
+beforeAll(() => {
+  // jsdom has no SVG measuring, which DrawSVG uses for the outline.
+  Object.defineProperty(SVGElement.prototype, "getTotalLength", {
+    configurable: true,
+    value: () => 100,
+  });
+  Object.defineProperty(SVGElement.prototype, "getBBox", {
+    configurable: true,
+    value: () => ({ x: 0, y: 0, width: 100, height: 50 }),
+  });
+});
+
+afterAll(() => {
+  Reflect.deleteProperty(SVGElement.prototype, "getTotalLength");
+  Reflect.deleteProperty(SVGElement.prototype, "getBBox");
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
 afterEach(() => {
-  if (nativeAnimate) {
-    Element.prototype.animate = nativeAnimate;
-  } else {
-    Reflect.deleteProperty(Element.prototype, "animate");
-  }
-
   if (nativeMatchMedia) {
     window.matchMedia = nativeMatchMedia;
   } else {
@@ -40,25 +57,10 @@ afterEach(() => {
   }
 });
 
-/** Records every animation the page starts; `finished` decides when it ends. */
-function stubAnimations(finished: () => Promise<void> = () => Promise.resolve()) {
-  const created: StubAnimation[] = [];
-  const animate = vi.fn<
-    (keyframes: Keyframe[], options: KeyframeAnimationOptions) => StubAnimation
-  >(() => {
-    const animation: StubAnimation = { cancel: vi.fn(), finished: finished() };
-    created.push(animation);
-    return animation;
-  });
-
-  Element.prototype.animate = animate as unknown as Element["animate"];
-
-  return { animate, created };
-}
-
-function stubReducedMotion(matches: boolean) {
+/** gsap.matchMedia asks for both queries; answer each one consistently. */
+function stubMotionPreference(reduced: boolean) {
   window.matchMedia = vi.fn((query: string) => ({
-    matches,
+    matches: query === "(prefers-reduced-motion: reduce)" ? reduced : !reduced,
     media: query,
     onchange: null,
     addEventListener: vi.fn(),
@@ -69,7 +71,17 @@ function stubReducedMotion(matches: boolean) {
   })) as unknown as typeof window.matchMedia;
 }
 
+function sceneOf(container: HTMLElement) {
+  const scene = container.querySelector<HTMLElement>("[data-motion]");
+  if (!scene) {
+    throw new Error("The login scene must own the motion attribute");
+  }
+  return scene;
+}
+
 describe("LoginPage", () => {
+  beforeEach(() => stubMotionPreference(false));
+
   it("offers email/password, a register link and Explore demo as the primary action", () => {
     const { container } = render(<LoginPage />);
 
@@ -82,9 +94,51 @@ describe("LoginPage", () => {
     expect(screen.getByRole("button", { name: "Explore demo" })).toBeInTheDocument();
     // DESIGN.md: the car outline illustrates the bay; it carries no information.
     expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    // The prerendered scene holds its first frame until the timeline owns it.
+    expect(sceneOf(container)).toHaveAttribute("data-motion", "running");
   });
 
-  it("shows the generic API message when credentials are rejected", async () => {
+  it("keeps the form usable while the entrance timeline runs", () => {
+    const { container } = render(<LoginPage />);
+    const outlinePath = container.querySelector("[data-draw]");
+
+    expect(outlinePath).not.toBeNull();
+    expect(gsap.getTweensOf(outlinePath as Element).length).toBeGreaterThan(0);
+
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "alex@example.com" },
+    });
+
+    expect(screen.getByLabelText("Email")).toHaveValue("alex@example.com");
+    expect(screen.getByLabelText("Email")).toBeEnabled();
+    expect(screen.getByLabelText("Password")).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Explore demo" })).toBeEnabled();
+  });
+
+  it("plays no entrance motion when the user prefers reduced motion", () => {
+    stubMotionPreference(true);
+    const { container } = render(<LoginPage />);
+
+    expect(sceneOf(container)).toHaveAttribute("data-motion", "done");
+    const outlinePath = container.querySelector("[data-draw]");
+    expect(gsap.getTweensOf(outlinePath as Element)).toHaveLength(0);
+    // SplitText never ran, so the heading keeps its plain readable text.
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sign in");
+  });
+
+  it("cancels the entrance timeline when the route unmounts the page", () => {
+    const { container, unmount } = render(<LoginPage />);
+    const outlinePath = container.querySelector("[data-draw]") as Element;
+
+    expect(gsap.getTweensOf(outlinePath).length).toBeGreaterThan(0);
+
+    unmount();
+
+    expect(gsap.getTweensOf(outlinePath)).toHaveLength(0);
+  });
+
+  it("shows the generic API message when credentials are rejected and re-enables the form", async () => {
     signInMock.mockResolvedValue({
       ok: false,
       status: 401,
@@ -105,6 +159,8 @@ describe("LoginPage", () => {
     );
     expect(signInMock).toHaveBeenCalledWith("alex@example.com", "wrong-password");
     expect(navigation.replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Explore demo" })).toBeEnabled();
   });
 
   it("shows the field errors the API returns for invalid input", async () => {
@@ -130,119 +186,67 @@ describe("LoginPage", () => {
     );
   });
 
-  it("keeps the form usable while the entrance animation is still running", () => {
-    // The entrance tween never finishes during this test.
-    const { animate } = stubAnimations(() => new Promise<void>(() => {}));
-    render(<LoginPage />);
-
-    expect(animate).toHaveBeenCalled();
-
-    fireEvent.change(screen.getByLabelText("Email"), {
-      target: { value: "alex@example.com" },
+  it("re-enables Explore demo when the demo sign-in fails", async () => {
+    demoMock.mockResolvedValue({
+      ok: false,
+      status: 404,
+      problem: { message: "The demo is unavailable right now.", fieldErrors: {} },
     });
-
-    expect(screen.getByLabelText("Email")).toHaveValue("alex@example.com");
-    expect(screen.getByLabelText("Email")).toBeEnabled();
-    expect(screen.getByLabelText("Password")).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Explore demo" })).toBeEnabled();
-  });
-
-  it("plays no entrance motion when the user prefers reduced motion", () => {
-    stubReducedMotion(true);
-    const { animate } = stubAnimations();
     render(<LoginPage />);
 
-    expect(animate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Explore demo" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The demo is unavailable right now.",
+    );
+    expect(screen.getByRole("button", { name: "Explore demo" })).toBeEnabled();
+    expect(navigation.replace).not.toHaveBeenCalled();
   });
 
-  it("cancels every entrance animation when the route unmounts the page", () => {
-    const { animate, created } = stubAnimations(() => new Promise<void>(() => {}));
-    const { unmount } = render(<LoginPage />);
+  it("sweeps the scan line with the form disabled, then hands over to the garage", async () => {
+    demoMock.mockResolvedValue({ ok: true, user: demoUser });
+    const { container } = render(<LoginPage />);
+    const scanLine = container.querySelector("[data-scan-line]") as Element;
 
-    expect(animate).toHaveBeenCalled();
-    expect(created.length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Explore demo" }));
+
+    await waitFor(() => expect(gsap.getTweensOf(scanLine).length).toBeGreaterThan(0));
+    expect(screen.getByRole("button", { name: "Explore demo" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeDisabled();
+
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/"), {
+      timeout: 3000,
+    });
+    expect(navigation.refresh).toHaveBeenCalled();
+    expect(demoMock).toHaveBeenCalledOnce();
+  });
+
+  it("cancels the sweep and stays on the page when unmounted mid-handover", async () => {
+    demoMock.mockResolvedValue({ ok: true, user: demoUser });
+    const { container, unmount } = render(<LoginPage />);
+    const scanLine = container.querySelector("[data-scan-line]") as Element;
+
+    fireEvent.click(screen.getByRole("button", { name: "Explore demo" }));
+    await waitFor(() => expect(gsap.getTweensOf(scanLine).length).toBeGreaterThan(0));
 
     unmount();
 
-    for (const animation of created) {
-      expect(animation.cancel).toHaveBeenCalledOnce();
-    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(gsap.getTweensOf(scanLine)).toHaveLength(0);
+    expect(navigation.replace).not.toHaveBeenCalled();
   });
 
-  it("sweeps the scan line before handing the view to the garage", async () => {
-    const { animate } = stubAnimations();
-    demoMock.mockResolvedValue({
-      ok: true,
-      user: {
-        id: "019b0000-0000-7000-8000-000000000000",
-        email: "demo@example.com",
-        displayName: "Demo Driver",
-        hasVehicle: true,
-        isDemo: true,
-      },
-    });
-    render(<LoginPage />);
+  it("hands over immediately, without the sweep, under reduced motion", async () => {
+    stubMotionPreference(true);
+    demoMock.mockResolvedValue({ ok: true, user: demoUser });
+    const { container } = render(<LoginPage />);
+    const scanLine = container.querySelector("[data-scan-line]") as Element;
 
     fireEvent.click(screen.getByRole("button", { name: "Explore demo" }));
 
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/"));
     expect(navigation.refresh).toHaveBeenCalled();
-    expect(demoMock).toHaveBeenCalledOnce();
-
-    // The ignition sweep is the animation that travels one viewport height.
-    const ignition = animate.mock.calls.find(([keyframes]) =>
-      JSON.stringify(keyframes).includes("100vh"),
-    );
-    expect(ignition).toBeDefined();
-  });
-
-  it("hands over immediately, without the sweep, under reduced motion", async () => {
-    stubReducedMotion(true);
-    const { animate } = stubAnimations();
-    demoMock.mockResolvedValue({
-      ok: true,
-      user: {
-        id: "019b0000-0000-7000-8000-000000000000",
-        email: "demo@example.com",
-        displayName: "Demo Driver",
-        hasVehicle: true,
-        isDemo: true,
-      },
-    });
-    render(<LoginPage />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Explore demo" }));
-
-    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/"));
-    expect(animate).not.toHaveBeenCalled();
-  });
-
-  it("cancels the ignition sweep when the page unmounts mid-handover", async () => {
-    const { created } = stubAnimations(() => new Promise<void>(() => {}));
-    demoMock.mockResolvedValue({
-      ok: true,
-      user: {
-        id: "019b0000-0000-7000-8000-000000000000",
-        email: "demo@example.com",
-        displayName: "Demo Driver",
-        hasVehicle: true,
-        isDemo: true,
-      },
-    });
-    const { unmount } = render(<LoginPage />);
-    const entranceAnimations = created.length;
-
-    fireEvent.click(screen.getByRole("button", { name: "Explore demo" }));
-
-    await waitFor(() => expect(created.length).toBeGreaterThan(entranceAnimations));
-    const ignition = created[created.length - 1];
-
-    unmount();
-
-    expect(ignition?.cancel).toHaveBeenCalled();
-    // Let the cancelled run settle: it must not navigate from the unmounted page.
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(gsap.getTweensOf(scanLine)).toHaveLength(0);
   });
 });

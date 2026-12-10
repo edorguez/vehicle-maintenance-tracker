@@ -1,6 +1,6 @@
 namespace VehicleMaintenanceTracker.Api.Contracts;
 
-/// <summary>One Needs attention entry. Renewals join this list in Task 22.</summary>
+/// <summary>One Needs attention entry: a component or a renewal.</summary>
 /// <param name="Kind">component or renewal.</param>
 /// <param name="Key">Catalog key for a component, id for a renewal.</param>
 /// <param name="Label">Display label.</param>

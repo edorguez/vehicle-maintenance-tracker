@@ -1,5 +1,6 @@
 using VehicleMaintenanceTracker.Domain.Components;
 using VehicleMaintenanceTracker.Domain.Health;
+using VehicleMaintenanceTracker.Domain.Renewals;
 using VehicleMaintenanceTracker.Domain.Vehicles;
 
 namespace VehicleMaintenanceTracker.Application.Health;
@@ -73,17 +74,7 @@ public sealed class GetVehicleHealth(
                 .Where(report => report.Group != ComponentGroup.Untracked)
                 .Select(report => new ComponentHealth(report.Status, report.LifeRemaining)));
 
-        var attention = reports
-            .Where(report => AttentionOrder.IsAttention(report.Status))
-            .OrderBy(report => AttentionOrder.Rank(report.Status!.Value))
-            .ThenBy(report => report.LifeRemaining ?? 0)
-            .ThenBy(report => report.Key, StringComparer.Ordinal)
-            .Select(report => new AttentionEntry(
-                "component",
-                report.Key,
-                report.Name,
-                report.Status!.Value))
-            .ToArray();
+        var attention = BuildAttention(reports, source.Renewals, today);
 
         return new VehicleHealth(
             source.Vehicle.CurrentMileage,
@@ -91,6 +82,85 @@ public sealed class GetVehicleHealth(
             reports,
             attention);
     }
+
+    /// <summary>
+    /// docs/domain.md Needs attention order: every NeedsRepair, then Overdue, then
+    /// DueSoon. Within one status components come first (ascending life
+    /// remaining, then key), then renewals (nearest expiry, then id). Good,
+    /// NoData and untracked entries never appear; the summary counts only
+    /// components, so renewal entries never change it.
+    /// </summary>
+    private static AttentionEntry[] BuildAttention(
+        IReadOnlyList<ComponentHealthReport> reports,
+        IReadOnlyList<Renewal> renewals,
+        DateOnly today)
+    {
+        var components = reports
+            .Where(report => AttentionOrder.IsAttention(report.Status))
+            .Select(report => new AttentionRow(
+                Rank: AttentionOrder.Rank(report.Status!.Value),
+                KindOrder: ComponentKindOrder,
+                SortValue: report.LifeRemaining ?? 0,
+                Key: report.Key,
+                Entry: new AttentionEntry(
+                    "component",
+                    report.Key,
+                    report.Name,
+                    report.Status!.Value)));
+
+        var renewalRows = renewals
+            .Select(renewal => (Renewal: renewal, Status: RenewalStatusCalculator.Evaluate(renewal.ExpiresOn, today)))
+            .Where(row => row.Status != RenewalStatus.Good)
+            .Select(row =>
+            {
+                var status = ToAttentionStatus(row.Status);
+
+                return new AttentionRow(
+                    Rank: AttentionOrder.Rank(status),
+                    KindOrder: RenewalKindOrder,
+                    // The nearest expiry is the most urgent renewal.
+                    SortValue: row.Renewal.ExpiresOn.DayNumber,
+                    Key: row.Renewal.Id.ToString(),
+                    Entry: new AttentionEntry(
+                        "renewal",
+                        row.Renewal.Id.ToString(),
+                        row.Renewal.Type.ToString(),
+                        status));
+            });
+
+        return components
+            .Concat(renewalRows)
+            .OrderBy(row => row.Rank)
+            .ThenBy(row => row.KindOrder)
+            .ThenBy(row => row.SortValue)
+            .ThenBy(row => row.Key, StringComparer.Ordinal)
+            .Select(row => row.Entry)
+            .ToArray();
+    }
+
+    /// <summary>docs/domain.md: within one status, components precede renewals.</summary>
+    private const int ComponentKindOrder = 0;
+
+    private const int RenewalKindOrder = 1;
+
+    /// <summary>
+    /// Renewals are only ever Good, DueSoon or Overdue, so they reuse the
+    /// component status and ordering tables instead of duplicating them.
+    /// </summary>
+    private static HealthStatus ToAttentionStatus(RenewalStatus status) => status switch
+    {
+        RenewalStatus.Overdue => HealthStatus.Overdue,
+        RenewalStatus.DueSoon => HealthStatus.DueSoon,
+        _ => HealthStatus.Good,
+    };
+
+    /// <summary>One candidate row; the ordering fields keep the merge readable.</summary>
+    private sealed record AttentionRow(
+        int Rank,
+        int KindOrder,
+        double SortValue,
+        string Key,
+        AttentionEntry Entry);
 
     /// <summary>
     /// docs/domain.md: the latest service point is the newest performed_on, then

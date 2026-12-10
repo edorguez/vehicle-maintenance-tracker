@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using VehicleMaintenanceTracker.Domain.Issues;
 using VehicleMaintenanceTracker.Domain.Records;
+using VehicleMaintenanceTracker.Domain.Renewals;
 using VehicleMaintenanceTracker.Domain.Vehicles;
 using VehicleMaintenanceTracker.Infrastructure.Identity;
 
@@ -19,6 +20,8 @@ public sealed class VehicleMaintenanceTrackerDbContext(
     public DbSet<ComponentIssue> ComponentIssues => Set<ComponentIssue>();
 
     public DbSet<IntervalOverride> IntervalOverrides => Set<IntervalOverride>();
+
+    public DbSet<Renewal> Renewals => Set<Renewal>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

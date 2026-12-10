@@ -7,6 +7,9 @@ namespace VehicleMaintenanceTracker.Domain.Records;
 /// </summary>
 public sealed class ServiceRecordComponent
 {
+    /// <summary>Comfortably covers every catalog key, including "transmission-fluid".</summary>
+    public const int KeyMaxLength = 64;
+
     public Guid ServiceRecordId { get; set; }
 
     public string ComponentKey { get; set; } = string.Empty;

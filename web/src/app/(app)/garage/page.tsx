@@ -255,6 +255,10 @@ export default function GaragePage() {
               backgroundColor: readToken(change.toTone),
               duration: bar,
               ease: motionPresets.ease,
+              // Release the inline colour so the bar's semantic class owns it
+              // again; otherwise a later odometer or interval change would keep
+              // the colour this moment painted.
+              clearProps: "backgroundColor",
             },
             0,
           );

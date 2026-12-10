@@ -544,7 +544,7 @@ describe("GaragePage", () => {
     expect(await screen.findByRole("region", { name: "Brakes" })).toBeInTheDocument();
   });
 
-  it("cleans up the service-saved motion when the route leaves", async () => {
+  it("releases the saved bar colour and cleans the moment up when the route leaves", async () => {
     loadHealthMock.mockResolvedValueOnce(health).mockResolvedValueOnce(servicedHealth);
 
     const { container, unmount } = renderPage();
@@ -568,10 +568,20 @@ describe("GaragePage", () => {
     const bar = container.querySelector('[data-component-bar="tires"]') as HTMLElement;
     const scan = container.querySelector("[data-entrance-scan]") as HTMLElement;
 
-    // GSAP touched the bar: the colour tween wrote an inline background.
+    // While the moment runs it paints the old tone inline...
     await waitFor(() => {
       expect(bar.style.backgroundColor).not.toBe("");
     });
+
+    // ...and releases it at the end, so the semantic class owns the colour
+    // again for a later odometer or interval change.
+    const colourTween = gsap
+      .getTweensOf(bar)
+      .find((tween) => "backgroundColor" in (tween.vars ?? {}));
+
+    expect(colourTween).toBeDefined();
+    colourTween?.progress(1);
+    expect(bar.style.backgroundColor).toBe("");
 
     unmount();
 

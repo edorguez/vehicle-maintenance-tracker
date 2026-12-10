@@ -119,21 +119,22 @@ describe("GaragePage", () => {
     expect(screen.getByText("Checking for attention…")).toBeInTheDocument();
   });
 
-  it("shows the same failure in the panel and the rail and retries", async () => {
+  it("shows the same failure in the panel and the rail and retries from either", async () => {
     loadHealthMock.mockRejectedValueOnce(new Error("The API is unavailable."));
 
     renderPage();
 
+    const panel = screen.getByRole("region", { name: "Components" });
+
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "The API is unavailable.",
     );
-    expect(
-      screen.getByText("Statuses are unavailable. Try again below."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Statuses are unavailable.")).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    // The rail retries on its own instead of pointing at the panel's button.
+    expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(2);
 
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-
-    const panel = screen.getByRole("region", { name: "Components" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Try again" }));
 
     expect(
       await within(panel).findByRole("button", { name: /Tires and wheels/ }),

@@ -35,6 +35,9 @@ export default function GaragePage() {
   // the car still colours itself from its fixture until Task 19.
   const hovered = health?.components.find((component) => component.key === hoveredKey) ?? null;
   const hoveredDisplay = hovered ? displayForStatus(hovered.status) : null;
+  const retry = () => {
+    void healthQuery.refetch();
+  };
 
   return (
     <div className="space-y-4">
@@ -80,6 +83,7 @@ export default function GaragePage() {
           attention={health?.attention ?? null}
           pending={healthQuery.isPending}
           problem={problem}
+          onRetry={retry}
         />
       </div>
 
@@ -87,9 +91,7 @@ export default function GaragePage() {
         health={health}
         pending={healthQuery.isPending}
         problem={problem}
-        onRetry={() => {
-          void healthQuery.refetch();
-        }}
+        onRetry={retry}
       />
     </div>
   );

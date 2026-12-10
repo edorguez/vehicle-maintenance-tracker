@@ -51,6 +51,10 @@ export function statusTone(status: HealthStatus | null): StatusTone {
   return statusDisplay[status ?? "untracked"].tone;
 }
 
+export function isComponentKey(value: string): value is ComponentKey {
+  return garageComponents.some((component) => component.key === value);
+}
+
 export function findComponent(key: ComponentKey) {
   const component = garageComponents.find((candidate) => candidate.key === key);
 

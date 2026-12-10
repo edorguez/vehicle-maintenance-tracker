@@ -5,7 +5,7 @@ import type {
   HealthResponse,
 } from "@/lib/api-client";
 import { formatMileage, formatRecordDate } from "@/lib/format";
-import type { ComponentKey } from "../catalog";
+import { isComponentKey } from "../catalog";
 import { displayForStatus } from "../status";
 import { useGarageStore } from "../store";
 
@@ -72,7 +72,11 @@ function PanelBody({
   mode: "parts" | "fluids";
   onRetry: () => void;
 }) {
-  const components = health?.components ?? [];
+  // A key the client catalog does not know would make the 3D layer throw, so it
+  // is skipped here rather than stored as the selection.
+  const components = (health?.components ?? []).filter((component) =>
+    isComponentKey(component.key),
+  );
 
   if (components.length === 0) {
     return (
@@ -139,14 +143,21 @@ function useSelectHandlers(key: string) {
   const selectedKey = useGarageStore((state) => state.selectedKey);
   const select = useGarageStore((state) => state.select);
   const hover = useGarageStore((state) => state.hover);
-  // docs/domain.md fixes the catalog, so every API key is a known key.
-  const componentKey = key as ComponentKey;
+  const componentKey = isComponentKey(key) ? key : null;
 
   return {
-    key: componentKey,
-    selected: selectedKey === key,
-    select: () => select(componentKey),
-    hover,
+    selected: componentKey !== null && selectedKey === componentKey,
+    select: () => {
+      if (componentKey !== null) {
+        select(componentKey);
+      }
+    },
+    hoverIn: () => {
+      if (componentKey !== null) {
+        hover(componentKey);
+      }
+    },
+    hoverOut: () => hover(null),
   };
 }
 
@@ -159,12 +170,12 @@ function ComponentRow({ component }: { component: ComponentHealthResponse }) {
   return (
     <button
       type="button"
-      aria-pressed={row.selected}
+      aria-current={row.selected ? "true" : undefined}
       onClick={row.select}
-      onPointerEnter={() => row.hover(row.key)}
-      onPointerLeave={() => row.hover(null)}
-      onFocus={() => row.hover(row.key)}
-      onBlur={() => row.hover(null)}
+      onPointerEnter={row.hoverIn}
+      onPointerLeave={row.hoverOut}
+      onFocus={row.hoverIn}
+      onBlur={row.hoverOut}
       className={`grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-control border px-3 py-2 text-left ${
         row.selected
           ? "border-scan bg-bay"
@@ -183,14 +194,15 @@ function ComponentRow({ component }: { component: ComponentHealthResponse }) {
       </span>
 
       <span className="flex items-center gap-2">
-        {untracked ? null : (
+        {untracked || life === null ? null : (
           <span
             aria-hidden="true"
+            data-testid="life-bar"
             className="h-1.5 w-20 overflow-hidden rounded-control bg-line/70"
           >
             <span
               className={`block h-full ${display.barClass}`}
-              style={{ width: `${life ?? 0}%` }}
+              style={{ width: `${life}%` }}
             />
           </span>
         )}
@@ -211,12 +223,12 @@ function FluidGauge({ component }: { component: ComponentHealthResponse }) {
   return (
     <button
       type="button"
-      aria-pressed={row.selected}
+      aria-current={row.selected ? "true" : undefined}
       onClick={row.select}
-      onPointerEnter={() => row.hover(row.key)}
-      onPointerLeave={() => row.hover(null)}
-      onFocus={() => row.hover(row.key)}
-      onBlur={() => row.hover(null)}
+      onPointerEnter={row.hoverIn}
+      onPointerLeave={row.hoverOut}
+      onFocus={row.hoverIn}
+      onBlur={row.hoverOut}
       className={`flex w-full items-start gap-3 rounded-control border p-3 text-left ${
         row.selected
           ? "border-scan bg-bay"

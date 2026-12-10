@@ -74,8 +74,18 @@ function newUserHealth(): HealthResponse {
   };
 }
 
-function renderPanel(overrides: Partial<Parameters<typeof ComponentPanel>[0]> = {}) {
-  const onRetry = vi.fn();
+/** Mutable access to one fixture row, so a test can bend a single field. */
+function findRow(health: HealthResponse, key: string): ComponentHealthResponse {
+  const found = health.components.find((component) => component.key === key);
+
+  if (!found) {
+    throw new Error(`Missing test component: ${key}`);
+  }
+
+  return found;
+}
+
+function renderPanel(overrides: Partial<Parameters<typeof ComponentPanel>[0]> = {}) {  const onRetry = vi.fn();
 
   // The pill and the panel are rendered together, as on the garage page, so a
   // mode change is proven end to end rather than by poking the store.
@@ -158,7 +168,77 @@ describe("ComponentPanel", () => {
 
     const battery = within(panel).getByRole("button", { name: /Battery/ });
 
+    expect(within(battery).getByTestId("life-bar")).toBeInTheDocument();
     expect(within(battery).getByText("21% service life left")).toBeInTheDocument();
+  });
+
+  it("reads a string life remaining as well as a number", () => {
+    const health = demoHealth();
+    findRow(health, "engine").lifeRemaining = "0.62";
+    findRow(health, "coolant").lifeRemaining = "0.8";
+
+    const { panel } = renderPanel({ health });
+
+    expect(
+      within(panel).getByRole("button", { name: /Engine \(tune-up\)/ }),
+    ).toHaveTextContent("62% service life left");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Fluids" }));
+
+    expect(
+      within(panel).getByRole("button", { name: /Coolant/ }),
+    ).toHaveTextContent("Service life left 80%");
+  });
+
+  it("writes last serviced and the due point from both interval dimensions", () => {
+    const { panel } = renderPanel();
+
+    expect(
+      within(panel).getByRole("button", { name: /Engine \(tune-up\)/ }),
+    ).toHaveTextContent("Last Jun 1, 2026 · due Dec 1, 2026 or 53,000 mi");
+  });
+
+  it("writes a miles-only due point when the interval has no months", () => {
+    const health = demoHealth();
+    const engine = findRow(health, "engine");
+    engine.dueOn = null;
+    engine.intervalMonths = null;
+
+    const { panel } = renderPanel({ health });
+
+    expect(
+      within(panel).getByRole("button", { name: /Engine \(tune-up\)/ }),
+    ).toHaveTextContent("Last Jun 1, 2026 · due 53,000 mi");
+  });
+
+  it("says no service yet for a tracked row without a service point", () => {
+    const { panel } = renderPanel();
+
+    expect(
+      within(panel).getByRole("button", { name: /Transmission/ }),
+    ).toHaveTextContent("No service yet");
+  });
+
+  it("draws no life bar for No data, whose life is unknown rather than empty", () => {
+    const { panel } = renderPanel();
+
+    const transmission = within(panel).getByRole("button", { name: /Transmission/ });
+    const engine = within(panel).getByRole("button", { name: /Engine \(tune-up\)/ });
+
+    expect(within(transmission).queryByTestId("life-bar")).not.toBeInTheDocument();
+    expect(within(transmission).queryByText(/service life left/)).not.toBeInTheDocument();
+    expect(within(engine).getByTestId("life-bar")).toBeInTheDocument();
+  });
+
+  it("skips a component key the catalog does not know instead of selecting it", () => {
+    const health = demoHealth();
+    health.components.push(component(["moon-roof", "Moon roof", "part", "Good", 0.4]));
+
+    const { panel } = renderPanel({ health });
+
+    expect(within(panel).queryByText("Moon roof")).not.toBeInTheDocument();
+    expect(within(panel).getAllByRole("button")).toHaveLength(11);
+    expect(useGarageStore.getState().selectedKey).toBeNull();
   });
 
   it("shows untracked rows as Untracked and keeps them selectable", () => {
@@ -166,23 +246,28 @@ describe("ComponentPanel", () => {
     const seats = within(panel).getByRole("button", { name: /Seats/ });
 
     expect(seats).toHaveTextContent("Untracked");
+    expect(seats).toHaveTextContent("No service interval");
+    expect(within(seats).queryByTestId("life-bar")).not.toBeInTheDocument();
     expect(within(seats).queryByText(/service life left/)).not.toBeInTheDocument();
 
     fireEvent.click(seats);
 
     expect(useGarageStore.getState().selectedKey).toBe("seats");
-    expect(seats).toHaveAttribute("aria-pressed", "true");
+    expect(seats).toHaveAttribute("aria-current", "true");
   });
 
   it("selects a tracked row and shares hover with the car", () => {
     const { panel } = renderPanel();
     const brakes = within(panel).getByRole("button", { name: /Brakes/ });
 
+    expect(brakes).not.toHaveAttribute("aria-current");
+
     fireEvent.click(brakes);
     fireEvent.pointerEnter(brakes);
 
     expect(useGarageStore.getState().selectedKey).toBe("brakes");
     expect(useGarageStore.getState().hoveredKey).toBe("brakes");
+    expect(brakes).toHaveAttribute("aria-current", "true");
 
     fireEvent.pointerLeave(brakes);
 

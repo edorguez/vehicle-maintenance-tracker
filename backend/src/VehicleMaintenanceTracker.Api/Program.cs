@@ -41,6 +41,9 @@ builder.Services.AddScoped<UpdateVehicle>();
 builder.Services.AddScoped<IServiceRecordRepository, ServiceRecordRepository>();
 builder.Services.AddScoped<CreateServiceRecord>();
 builder.Services.AddScoped<ListServiceRecords>();
+builder.Services.AddScoped<GetServiceRecord>();
+builder.Services.AddScoped<UpdateServiceRecord>();
+builder.Services.AddScoped<DeleteServiceRecord>();
 
 builder.Services.AddAuthorization();
 

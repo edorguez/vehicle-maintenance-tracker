@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace VehicleMaintenanceTracker.Api.Contracts;
 
-/// <summary>Payload for creating a service record.</summary>
+/// <summary>Payload for creating or replacing a service record.</summary>
 public sealed record CreateServiceRecordRequest
 {
     /// <summary>Date the work happened, from 1950 through UTC tomorrow.</summary>

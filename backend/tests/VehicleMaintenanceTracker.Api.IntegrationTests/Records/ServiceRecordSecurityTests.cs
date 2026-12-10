@@ -22,6 +22,41 @@ public sealed class ServiceRecordSecurityTests(AuthDatabaseFixture database)
             client, ServiceRecordTestClient.Body());
         Assert.Equal(HttpStatusCode.Unauthorized, create.StatusCode);
         Assert.False((int)create.StatusCode is >= 300 and < 400);
+
+        var id = Guid.CreateVersion7();
+
+        using var get = await ServiceRecordTestClient.GetAsync(client, id);
+        Assert.Equal(HttpStatusCode.Unauthorized, get.StatusCode);
+        Assert.False((int)get.StatusCode is >= 300 and < 400);
+
+        using var update = await ServiceRecordTestClient.UpdateAsync(
+            client, id, ServiceRecordTestClient.Body());
+        Assert.Equal(HttpStatusCode.Unauthorized, update.StatusCode);
+        Assert.False((int)update.StatusCode is >= 300 and < 400);
+
+        using var delete = await ServiceRecordTestClient.DeleteAsync(client, id);
+        Assert.Equal(HttpStatusCode.Unauthorized, delete.StatusCode);
+        Assert.False((int)delete.StatusCode is >= 300 and < 400);
+    }
+
+    [Fact]
+    public async Task UpdateAndDelete_WithoutCsrfHeader_Return403()
+    {
+        using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+        await ServiceRecordTestClient.RegisterWithVehicleAsync(client, "record-mutation-csrf");
+        var record = await ServiceRecordTestClient.CreateAndReadAsync(client);
+        client.DefaultRequestHeaders.Remove(AuthTestClient.CsrfHeaderName);
+
+        using var update = await ServiceRecordTestClient.UpdateAsync(
+            client, record.Id, ServiceRecordTestClient.Body());
+        Assert.Equal(HttpStatusCode.Forbidden, update.StatusCode);
+        Assert.Equal("application/problem+json", update.Content.Headers.ContentType?.MediaType);
+
+        using var delete = await ServiceRecordTestClient.DeleteAsync(client, record.Id);
+        Assert.Equal(HttpStatusCode.Forbidden, delete.StatusCode);
+        Assert.Equal("application/problem+json", delete.Content.Headers.ContentType?.MediaType);
     }
 
     [Fact]

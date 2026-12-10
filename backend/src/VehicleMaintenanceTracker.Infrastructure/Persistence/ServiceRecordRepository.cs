@@ -9,6 +9,18 @@ public sealed class ServiceRecordRepository(VehicleMaintenanceTrackerDbContext c
 {
     public void Add(ServiceRecord record) => context.ServiceRecords.Add(record);
 
+    public void Remove(ServiceRecord record) => context.ServiceRecords.Remove(record);
+
+    public Task<ServiceRecord?> FindForVehicleAsync(
+        Guid vehicleId,
+        Guid recordId,
+        CancellationToken cancellationToken) =>
+        context.ServiceRecords
+            .Include(record => record.Components)
+            .SingleOrDefaultAsync(
+                record => record.Id == recordId && record.VehicleId == vehicleId,
+                cancellationToken);
+
     public Task SaveChangesAsync(CancellationToken cancellationToken) =>
         context.SaveChangesAsync(cancellationToken);
 

@@ -20,4 +20,16 @@ public interface IServiceRecordRepository
         Guid vehicleId,
         ServiceRecordFilter filter,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Loads one record scoped to the vehicle the application resolved from the
+    /// signed-in owner, so another user's id is indistinguishable from a missing
+    /// one. Components are included for the response and for an update diff.
+    /// </summary>
+    Task<ServiceRecord?> FindForVehicleAsync(
+        Guid vehicleId,
+        Guid recordId,
+        CancellationToken cancellationToken);
+
+    void Remove(ServiceRecord record);
 }

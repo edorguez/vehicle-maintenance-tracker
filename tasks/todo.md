@@ -69,7 +69,7 @@ GitHub Actions for backend, web, Compose build, dependency checks and secret sca
 ### Checkpoint after Task 4
 - [x] Tests and builds pass
 - [x] Clean clone runs; CI is green
-- [ ] Owner approves before continuing
+- [x] Owner approves before continuing
 
 ## [ ] Task 5: 3D car spike with fake data
 

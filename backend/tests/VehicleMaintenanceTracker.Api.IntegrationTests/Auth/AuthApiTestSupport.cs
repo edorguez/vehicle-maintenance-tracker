@@ -57,17 +57,20 @@ internal sealed class TestApiFactory : WebApplicationFactory<Program>
     private readonly string connectionString;
     private readonly string keysPath;
     private readonly int authPermitLimit;
+    private readonly int authSessionPermitLimit;
     private readonly Action<DemoOptions>? configureDemo;
 
     public TestApiFactory(
         string connectionString,
         string keysPath,
         int authPermitLimit = GenerousAuthPermitLimit,
+        int authSessionPermitLimit = GenerousAuthPermitLimit,
         Action<DemoOptions>? demo = null)
     {
         this.connectionString = connectionString;
         this.keysPath = keysPath;
         this.authPermitLimit = authPermitLimit;
+        this.authSessionPermitLimit = authSessionPermitLimit;
         configureDemo = demo;
         Directory.CreateDirectory(keysPath);
     }
@@ -83,7 +86,11 @@ internal sealed class TestApiFactory : WebApplicationFactory<Program>
             services.AddDbContext<VehicleMaintenanceTrackerDbContext>(options =>
                 options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
 
-            services.Configure<AuthRateLimitingOptions>(options => options.PermitLimit = authPermitLimit);
+            services.Configure<AuthRateLimitingOptions>(options =>
+            {
+                options.PermitLimit = authPermitLimit;
+                options.SessionPermitLimit = authSessionPermitLimit;
+            });
 
             if (configureDemo is not null)
             {

@@ -99,6 +99,78 @@ public sealed class AuthRateLimitTests(AuthDatabaseFixture database)
         Assert.Equal(StatusCodes.Status429TooManyRequests, problem.Status);
     }
 
+    [Fact]
+    public async Task SessionChecks_DoNotConsumeTheCredentialRateLimit()
+    {
+        const int credentialLimit = 1;
+        using var factory = new TestApiFactory(
+            database.ConnectionString, database.KeysPath, authPermitLimit: credentialLimit);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+
+        using (var me = await client.GetAsync(
+            "/api/v1/auth/me", TestContext.Current.CancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, me.StatusCode);
+        }
+
+        using var login = await AuthTestClient.LoginAsync(client, UniqueEmail("separate-budget"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+    }
+
+    [Fact]
+    public async Task SessionChecks_HaveTheirOwnRateLimit()
+    {
+        const int sessionLimit = 2;
+        using var factory = new TestApiFactory(
+            database.ConnectionString, database.KeysPath, authSessionPermitLimit: sessionLimit);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+
+        for (var request = 0; request < sessionLimit; request++)
+        {
+            using var allowed = await client.GetAsync(
+                "/api/v1/auth/me", TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.Unauthorized, allowed.StatusCode);
+        }
+
+        using var response = await client.GetAsync(
+            "/api/v1/auth/me", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        Assert.True(response.Headers.Contains("Retry-After"));
+    }
+
+    [Fact]
+    public async Task ForwardedClientAddresses_GetSeparateCredentialBuckets()
+    {
+        const int permitLimit = 1;
+        using var factory = new TestApiFactory(
+            database.ConnectionString, database.KeysPath, authPermitLimit: permitLimit);
+        await factory.MigrateDatabaseAsync();
+
+        using var firstClient = AuthTestClient.Create(factory);
+        firstClient.DefaultRequestHeaders.Add("X-Forwarded-For", "203.0.113.10");
+
+        using (var allowed = await AuthTestClient.LoginAsync(firstClient, UniqueEmail("first-ip")))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, allowed.StatusCode);
+        }
+
+        using (var limited = await AuthTestClient.LoginAsync(firstClient, UniqueEmail("first-ip")))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        }
+
+        using var secondClient = AuthTestClient.Create(factory);
+        secondClient.DefaultRequestHeaders.Add("X-Forwarded-For", "203.0.113.11");
+
+        using var otherClient = await AuthTestClient.LoginAsync(secondClient, UniqueEmail("second-ip"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, otherClient.StatusCode);
+    }
+
     private static string UniqueEmail(string prefix) =>
         $"{prefix}-{Guid.NewGuid():N}@example.com";
 }

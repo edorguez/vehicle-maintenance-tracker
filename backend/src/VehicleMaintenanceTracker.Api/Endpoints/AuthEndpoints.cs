@@ -19,12 +19,12 @@ public static class AuthEndpoints
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/auth")
-            .WithTags("Auth")
-            .RequireRateLimiting(AuthRateLimitingOptions.PolicyName);
+            .WithTags("Auth");
 
         group.MapPost("/register", RegisterAsync)
             .WithName("RegisterAccount")
             .WithSummary("Create an account and sign in")
+            .RequireRateLimiting(AuthRateLimitingOptions.PolicyName)
             .Produces<AuthUserResponse>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -32,6 +32,7 @@ public static class AuthEndpoints
         group.MapPost("/login", LoginAsync)
             .WithName("Login")
             .WithSummary("Sign in with email and password")
+            .RequireRateLimiting(AuthRateLimitingOptions.PolicyName)
             .Produces<AuthUserResponse>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
@@ -39,6 +40,7 @@ public static class AuthEndpoints
         group.MapPost("/demo", DemoSignInAsync)
             .WithName("DemoSignIn")
             .WithSummary("Sign in as the seeded demo account")
+            .RequireRateLimiting(AuthRateLimitingOptions.PolicyName)
             .Produces<AuthUserResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -46,6 +48,7 @@ public static class AuthEndpoints
             .WithName("Logout")
             .WithSummary("Clear the auth cookie")
             .RequireAuthorization()
+            .RequireRateLimiting(AuthRateLimitingOptions.PolicyName)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
@@ -53,6 +56,7 @@ public static class AuthEndpoints
             .WithName("GetCurrentUser")
             .WithSummary("Return the signed-in account")
             .RequireAuthorization()
+            .RequireRateLimiting(AuthRateLimitingOptions.SessionPolicyName)
             .Produces<AuthUserResponse>()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 

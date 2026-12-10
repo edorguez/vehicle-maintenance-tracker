@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +25,18 @@ builder.Services.AddProblemDetails(options =>
 builder.Services.AddOpenApi();
 // Enables data-annotation validation on minimal API request bodies (ASP.NET Core 10+).
 builder.Services.AddValidation();
+
+// The browser reaches the API through the Next.js rewrite, so the socket peer is
+// the web container. Trust that single forwarded hop so rate limiting and the
+// cookie scheme use the real client. The API is published on localhost only; if
+// it is ever exposed directly, replace the cleared lists with the proxy addresses.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownProxies.Clear();
+    options.KnownIPNetworks.Clear();
+});
 
 var connectionString = builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Connection string 'Default' is not configured.");
@@ -95,16 +108,15 @@ builder.Services.AddRateLimiter(options =>
         var auth = httpContext.RequestServices
             .GetRequiredService<IOptions<AuthRateLimitingOptions>>().Value;
 
-        // Partition on the client IP only: a path would be an unbounded, attacker-chosen key.
-        return RateLimitPartition.GetFixedWindowLimiter(
-            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                AutoReplenishment = true,
-                PermitLimit = auth.PermitLimit,
-                QueueLimit = 0,
-                Window = auth.Window,
-            });
+        return ClientPartition(httpContext, auth.PermitLimit, auth.Window);
+    });
+
+    options.AddPolicy(AuthRateLimitingOptions.SessionPolicyName, httpContext =>
+    {
+        var auth = httpContext.RequestServices
+            .GetRequiredService<IOptions<AuthRateLimitingOptions>>().Value;
+
+        return ClientPartition(httpContext, auth.SessionPermitLimit, auth.Window);
     });
 
     options.OnRejected = async (context, _) =>
@@ -123,6 +135,22 @@ builder.Services.AddRateLimiter(options =>
             "Too many authentication attempts. Try again later.");
     };
 });
+
+// Partition on the client IP only: a path would be an unbounded, attacker-chosen
+// key. Forwarded headers above turn the proxy peer into the real browser address.
+static RateLimitPartition<string> ClientPartition(
+    HttpContext httpContext,
+    int permitLimit,
+    TimeSpan window) =>
+    RateLimitPartition.GetFixedWindowLimiter(
+        httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            AutoReplenishment = true,
+            PermitLimit = permitLimit,
+            QueueLimit = 0,
+            Window = window,
+        });
 
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
@@ -154,6 +182,7 @@ if (app.Configuration.GetValue("Database:MigrateOnStartup", defaultValue: true))
     }
 }
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 

@@ -161,9 +161,24 @@ describe("LogServiceForm", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it("saves a record with zero components", async () => {
+    renderForm();
+
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Inspection" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save service" }));
+
+    await waitFor(() => {
+      expect(createRecordMock).toHaveBeenCalledWith(
+        expect.objectContaining({ componentKeys: [] }),
+      );
+    });
+  });
+
   it("updates an existing record through the same form", async () => {
     renderForm({ record });
 
+    expect(await screen.findByLabelText("Tires and wheels")).toBeChecked();
+    expect(screen.getByLabelText("Brakes")).not.toBeChecked();
     fireEvent.change(screen.getByLabelText("Title"), {
       target: { value: "Tire rotation and balance" },
     });

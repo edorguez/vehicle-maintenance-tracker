@@ -1,10 +1,9 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace VehicleMaintenanceTracker.Api.IntegrationTests;
 
-public sealed class OpenApiTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class OpenApiTests(ApiFactoryWithoutDatabase factory)
+    : IClassFixture<ApiFactoryWithoutDatabase>
 {
     [Fact]
     public async Task GetOpenApiDocument_ListsStatusEndpoint()

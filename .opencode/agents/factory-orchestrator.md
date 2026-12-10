@@ -1,7 +1,7 @@
 ---
 description: "Task factory orchestrator: runs preflight, then builds, reviews, pushes, opens a pull request, waits for CI and merges one task at a time until a stop condition is met"
 mode: primary
-model: opencode-go/glm-5.3
+model: opencode-go/deepseek-v4.1-flash
 permissions:
   # The orchestrator never writes product code. The only files it may edit are
   # the task records it updates after the owner approves a checkpoint.

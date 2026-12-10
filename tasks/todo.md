@@ -463,9 +463,9 @@ Pill, hover, camera, drawer, red-to-green hero moment and count-ups.
 **Scope:** M · **Model:** `opencode-go/kimi-k3.1-pro`
 
 ### Checkpoint after Task 27
-- [ ] Tests and builds pass
-- [ ] Watch the motion and decide what to trim
-- [ ] Owner approves before continuing
+- [x] Tests and builds pass
+- [x] Watch the motion and decide what to trim
+- [x] Owner approves before continuing
 
 ## [ ] Task 28: Responsive and accessibility pass
 

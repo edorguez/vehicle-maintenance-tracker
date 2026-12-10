@@ -217,6 +217,8 @@ Finish record CRUD and mutation consistency.
 - [x] Updating to higher mileage raises the odometer; lowering or deleting never lowers it
 - [x] Generated client is regenerated and committed
 
+**Review fixes:** rate limits now use the browser address forwarded by the Next.js proxy instead of the web container, the safe session check has its own budget, and the web shows a retry instead of treating a failed session check as a sign-out.
+
 **Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`; `pnpm -C web gen:api:check`
 **Dependencies:** 12
 **Files likely touched:** `Application/Records`, endpoints, tests, generated client

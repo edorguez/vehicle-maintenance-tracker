@@ -121,14 +121,21 @@ if (!string.IsNullOrWhiteSpace(keysPath))
 
 var app = builder.Build();
 
-// SPEC.md: the API applies migrations on startup. Tests that do not need a
-// database set Database:MigrateOnStartup=false.
+// SPEC.md: the API applies migrations and seeds the demo account on startup.
+// Tests that do not need a database set Database:MigrateOnStartup=false.
 if (app.Configuration.GetValue("Database:MigrateOnStartup", defaultValue: true))
 {
     await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider
+    var services = scope.ServiceProvider;
+
+    await services
         .GetRequiredService<VehicleMaintenanceTrackerDbContext>()
         .Database.MigrateAsync();
+
+    if (services.GetRequiredService<IOptions<DemoOptions>>().Value.Enabled)
+    {
+        await services.GetRequiredService<DemoUserSeeder>().EnsureSeededUserAsync();
+    }
 }
 
 app.UseExceptionHandler();

@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Npgsql;
 using VehicleMaintenanceTracker.Infrastructure.Identity;
 using VehicleMaintenanceTracker.Infrastructure.Persistence;
 using VehicleMaintenanceTracker.Infrastructure.Seeding;
@@ -111,14 +113,20 @@ public sealed class DemoSignInTests(AuthDatabaseFixture database)
     [Fact]
     public async Task Seeding_WithPasswordOutsideTheDocumentedPolicy_ThrowsAndCreatesNothing()
     {
+        // Disable the demo at startup so this test can exercise the seeder with
+        // its own options instead of the host failing before the assertion runs.
         using var factory = new TestApiFactory(
             database.ConnectionString,
             database.KeysPath,
-            demo: options => options.Password = "weak");
+            demo: options => options.Enabled = false);
         await factory.MigrateDatabaseAsync();
         await DeleteDemoAccountsAsync(factory);
+
         using var scope = factory.Services.CreateScope();
-        var seeder = scope.ServiceProvider.GetRequiredService<DemoUserSeeder>();
+        var seeder = new DemoUserSeeder(
+            scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>(),
+            scope.ServiceProvider.GetServices<IPasswordValidator<ApplicationUser>>(),
+            Options.Create(new DemoOptions { Enabled = true, Password = "weak" }));
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => seeder.EnsureSeededUserAsync());
@@ -147,6 +155,43 @@ public sealed class DemoSignInTests(AuthDatabaseFixture database)
 
         var user = await AuthTestClient.ReadUserAsync(response);
         Assert.True(user.IsDemo);
+    }
+
+    [Fact]
+    public async Task Startup_SeedsTheDemoAccountOnAFreshDatabase()
+    {
+        var connectionString = await CreateFreshDatabaseAsync();
+        using var factory = new TestApiFactory(connectionString, database.KeysPath);
+
+        // Touching Services starts the host: it applies migrations and seeds demo.
+        using var scope = factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var demo = await userManager.FindByEmailAsync(DemoEmail);
+
+        Assert.NotNull(demo);
+        Assert.Equal(DemoDisplayName, demo.DisplayName);
+        Assert.Equal(1, await CountDemoAccountsAsync(factory));
+    }
+
+    private async Task<string> CreateFreshDatabaseAsync()
+    {
+        var name = $"demo_startup_{Guid.NewGuid():N}";
+        var admin = new NpgsqlConnectionStringBuilder(database.ConnectionString)
+        {
+            Database = "postgres",
+        };
+
+        await using (var connection = new NpgsqlConnection(admin.ConnectionString))
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            await using var command = new NpgsqlCommand($"CREATE DATABASE \"{name}\"", connection);
+            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        return new NpgsqlConnectionStringBuilder(database.ConnectionString)
+        {
+            Database = name,
+        }.ConnectionString;
     }
 
     private static async Task DeleteDemoAccountsAsync(TestApiFactory factory)

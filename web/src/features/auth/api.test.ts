@@ -159,11 +159,23 @@ describe("session helpers", () => {
   it("signs out with the CSRF header", async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
 
-    await signOut();
+    await expect(signOut()).resolves.toBe(true);
 
     const request = generatedRequest();
     expect(request.url).toBe("http://web.local/api/v1/auth/logout");
     expect(request.method).toBe("POST");
     expect(request.headers.get("X-CSRF")).toBe("1");
+  });
+
+  it("reports a throttled or failing sign-out as unsuccessful", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 429 }));
+
+    await expect(signOut()).resolves.toBe(false);
+  });
+
+  it("reports a network failure during sign-out as unsuccessful", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    await expect(signOut()).resolves.toBe(false);
   });
 });

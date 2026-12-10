@@ -80,14 +80,15 @@ public sealed class AuthRateLimitTests(AuthDatabaseFixture database)
             database.ConnectionString, database.KeysPath, authPermitLimit: permitLimit);
         await factory.MigrateDatabaseAsync();
         using var client = AuthTestClient.Create(factory);
+        var email = UniqueEmail("limited");
 
         for (var request = 0; request < permitLimit; request++)
         {
-            using var allowed = await AuthTestClient.LoginAsync(client, UniqueEmail("limited"));
+            using var allowed = await AuthTestClient.LoginAsync(client, email);
             Assert.Equal(HttpStatusCode.Unauthorized, allowed.StatusCode);
         }
 
-        using var response = await AuthTestClient.LoginAsync(client, UniqueEmail("limited"));
+        using var response = await AuthTestClient.LoginAsync(client, email);
 
         Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
         Assert.True(response.Headers.Contains("Retry-After"));
@@ -108,19 +109,19 @@ public sealed class AuthRateLimitTests(AuthDatabaseFixture database)
         await factory.MigrateDatabaseAsync();
         using var client = AuthTestClient.Create(factory);
 
-        // Registration spends the first permit; two failed logins exhaust the window.
         using (var registration = await AuthTestClient.RegisterAsync(client, UniqueEmail("me-limit")))
         {
             Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
         }
 
-        for (var attempt = 1; attempt < permitLimit; attempt++)
+        var loginEmail = UniqueEmail("me-limit-login");
+        for (var attempt = 0; attempt < permitLimit; attempt++)
         {
-            using var allowed = await AuthTestClient.LoginAsync(client, UniqueEmail("me-limit"));
+            using var allowed = await AuthTestClient.LoginAsync(client, loginEmail);
             Assert.Equal(HttpStatusCode.Unauthorized, allowed.StatusCode);
         }
 
-        using (var blocked = await AuthTestClient.LoginAsync(client, UniqueEmail("me-limit")))
+        using (var blocked = await AuthTestClient.LoginAsync(client, loginEmail))
         {
             Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
         }
@@ -132,43 +133,66 @@ public sealed class AuthRateLimitTests(AuthDatabaseFixture database)
     }
 
     [Fact]
-    public async Task CredentialRateLimit_PartitionsByTheForwardedClientIpFromTheTrustedProxy()
+    public async Task CredentialRateLimit_IgnoresSpoofedForwardedClientAddresses()
     {
         const int permitLimit = 2;
         using var factory = new TestApiFactory(
-            database.ConnectionString,
-            database.KeysPath,
-            authPermitLimit: permitLimit,
-            connectionAddress: IPAddress.Loopback);
+            database.ConnectionString, database.KeysPath, authPermitLimit: permitLimit);
         await factory.MigrateDatabaseAsync();
         using var client = AuthTestClient.Create(factory);
+        var email = UniqueEmail("spoofed-forwarding");
 
-        using (var first = await LoginFromAsync(client, "203.0.113.10"))
+        using (var first = await LoginFromAsync(client, email, "203.0.113.10"))
         {
             Assert.Equal(HttpStatusCode.Unauthorized, first.StatusCode);
         }
 
-        using (var second = await LoginFromAsync(client, "203.0.113.10"))
+        using (var second = await LoginFromAsync(client, email, "203.0.113.11"))
         {
             Assert.Equal(HttpStatusCode.Unauthorized, second.StatusCode);
         }
 
-        using (var blocked = await LoginFromAsync(client, "203.0.113.10"))
+        // Rotating X-Forwarded-For must not grant a fresh bucket: the proxy cannot
+        // prove that value came from the connection, so the limiter ignores it.
+        using var blocked = await LoginFromAsync(client, email, "203.0.113.12");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
+    }
+
+    [Fact]
+    public async Task CredentialRateLimit_GivesEachAccountItsOwnBucket()
+    {
+        const int permitLimit = 2;
+        using var factory = new TestApiFactory(
+            database.ConnectionString, database.KeysPath, authPermitLimit: permitLimit);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+        var exhausted = UniqueEmail("account-a");
+
+        for (var attempt = 0; attempt < permitLimit; attempt++)
+        {
+            using var allowed = await AuthTestClient.LoginAsync(client, exhausted);
+            Assert.Equal(HttpStatusCode.Unauthorized, allowed.StatusCode);
+        }
+
+        using (var blocked = await AuthTestClient.LoginAsync(client, exhausted))
         {
             Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
         }
 
-        // The web proxy forwards the browser's address, so another client has its own bucket.
-        using var anotherClient = await LoginFromAsync(client, "203.0.113.11");
+        using var otherAccount = await AuthTestClient.LoginAsync(client, UniqueEmail("account-b"));
 
-        Assert.Equal(HttpStatusCode.Unauthorized, anotherClient.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, otherAccount.StatusCode);
     }
 
-    private static Task<HttpResponseMessage> LoginFromAsync(HttpClient client, string forwardedFor)
+    private static Task<HttpResponseMessage> LoginFromAsync(
+        HttpClient client,
+        string email,
+        string forwardedFor)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/login")
         {
-            Content = JsonContent.Create(new LoginBody("limited@example.com", "Demo!2345")),
+            Content = JsonContent.Create(new LoginBody(email, "Demo!2345")),
         };
         request.Headers.Add("X-Forwarded-For", forwardedFor);
 

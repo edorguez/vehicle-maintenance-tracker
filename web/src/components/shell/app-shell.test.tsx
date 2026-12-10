@@ -135,7 +135,7 @@ describe("AppShell", () => {
     client.setQueryData(queryKeys.records, { items: [] });
     client.setQueryData(queryKeys.vehicle, { status: "found", vehicle });
     useGarageStore.setState({ selectedKey: "tires", hoveredKey: "brakes" });
-    signOutMock.mockResolvedValue(undefined);
+    signOutMock.mockResolvedValue(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
@@ -147,5 +147,19 @@ describe("AppShell", () => {
     expect(client.getQueryData(queryKeys.records)).toBeUndefined();
     expect(useGarageStore.getState().selectedKey).toBeNull();
     expect(useGarageStore.getState().hoveredKey).toBeNull();
+  });
+
+  it("keeps the session and reports an error when sign-out fails", async () => {
+    const { client } = renderShell();
+    client.setQueryData(queryKeys.records, { items: [] });
+    useGarageStore.setState({ selectedKey: "tires", hoveredKey: null });
+    signOutMock.mockResolvedValue(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not sign out.");
+    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(client.getQueryData(queryKeys.records)).toEqual({ items: [] });
+    expect(useGarageStore.getState().selectedKey).toBe("tires");
   });
 });

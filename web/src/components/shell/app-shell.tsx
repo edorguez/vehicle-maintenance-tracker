@@ -24,6 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [logging, setLogging] = useState(false);
   const [pending, setPending] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   const vehicleQuery = useQuery({ queryKey: queryKeys.vehicle, queryFn: loadVehicle });
   const vehicle = vehicleQuery.data ?? null;
@@ -45,7 +46,15 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   async function handleSignOut() {
     setPending(true);
-    await signOut();
+    setSignOutError(null);
+
+    const signedOut = await signOut();
+    setPending(false);
+
+    if (!signedOut) {
+      setSignOutError("Could not sign out. Check your connection and try again.");
+      return;
+    }
 
     // Clear every user-scoped cache before the login screen can render.
     queryClient.clear();
@@ -111,6 +120,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             Sign out
           </button>
+
+          {signOutError ? (
+            <p role="alert" className="text-meta text-alert">
+              {signOutError}
+            </p>
+          ) : null}
         </div>
       </header>
 

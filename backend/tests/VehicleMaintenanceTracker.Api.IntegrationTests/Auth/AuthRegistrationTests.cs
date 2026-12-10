@@ -109,6 +109,27 @@ public sealed class AuthRegistrationTests(AuthDatabaseFixture database)
     }
 
     [Fact]
+    public async Task Register_WithAWhitespaceOnlyDisplayName_ReturnsValidationProblem()
+    {
+        using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+
+        using var response = await AuthTestClient.RegisterAsync(
+            client,
+            UniqueEmail("blank-name"),
+            displayName: "   ");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(
+            TestContext.Current.CancellationToken);
+        Assert.NotNull(problem);
+        Assert.True(
+            problem.Errors.ContainsKey("displayName"),
+            $"Expected a 'displayName' error, got: {string.Join(", ", problem.Errors.Keys)}");
+    }
+
+    [Fact]
     public async Task Register_ConcurrentDuplicates_ReturnConflictInsteadOfServerError()
     {
         using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);

@@ -56,8 +56,19 @@ export async function signInAsDemo(): Promise<AuthResult> {
   };
 }
 
-export async function signOut(): Promise<void> {
-  await logout();
+/**
+ * Clears the server session. Returns false when the call did not reach a
+ * signed-out state (for example a 429 from the rate limiter or a network
+ * failure), so the shell does not drop the user's local state while the
+ * HttpOnly cookie is still valid.
+ */
+export async function signOut(): Promise<boolean> {
+  try {
+    const { response } = await logout();
+    return response?.ok === true || response?.status === 401;
+  } catch {
+    return false;
+  }
 }
 
 export type SessionState =

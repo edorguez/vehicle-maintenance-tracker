@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
@@ -21,37 +22,39 @@ public static class AuthEndpoints
         var group = app.MapGroup("/api/v1/auth")
             .WithTags("Auth");
 
-        // Only the endpoints that verify or create credentials spend brute-force
-        // permits. /me and /logout are session operations: a page load must not
-        // consume the login budget (docs/api.md, SPEC.md security).
+        // Every auth request spends the process-wide budget; only register,
+        // login and demo also spend the per-account credential limit.
         group.MapPost("/register", RegisterAsync)
             .WithName("RegisterAccount")
             .WithSummary("Create an account and sign in")
-            .RequireRateLimiting(AuthRateLimitingOptions.PolicyName)
+            .RequireRateLimiting(AuthRateLimitingOptions.GlobalPolicyName)
             .Produces<AuthUserResponse>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         group.MapPost("/login", LoginAsync)
             .WithName("Login")
             .WithSummary("Sign in with email and password")
-            .RequireRateLimiting(AuthRateLimitingOptions.PolicyName)
+            .RequireRateLimiting(AuthRateLimitingOptions.GlobalPolicyName)
             .Produces<AuthUserResponse>()
             .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         group.MapPost("/demo", DemoSignInAsync)
             .WithName("DemoSignIn")
             .WithSummary("Sign in as the seeded demo account")
-            .RequireRateLimiting(AuthRateLimitingOptions.PolicyName)
+            .RequireRateLimiting(AuthRateLimitingOptions.GlobalPolicyName)
             .Produces<AuthUserResponse>()
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         group.MapPost("/logout", LogoutAsync)
             .WithName("Logout")
             .WithSummary("Clear the auth cookie")
             .RequireAuthorization()
-            .RequireRateLimiting(AuthRateLimitingOptions.PolicyName)
+            .RequireRateLimiting(AuthRateLimitingOptions.GlobalPolicyName)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
@@ -59,7 +62,7 @@ public static class AuthEndpoints
             .WithName("GetCurrentUser")
             .WithSummary("Return the signed-in account")
             .RequireAuthorization()
-            .RequireRateLimiting(AuthRateLimitingOptions.SessionPolicyName)
+            .RequireRateLimiting(AuthRateLimitingOptions.GlobalPolicyName)
             .Produces<AuthUserResponse>()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
@@ -72,14 +75,35 @@ public static class AuthEndpoints
             HttpContext context,
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
+            AuthAttemptLimiter authAttempts,
             IOptions<DemoOptions> demoOptions,
             CancellationToken cancellationToken)
     {
         var email = request.Email.Trim();
+        var displayName = request.DisplayName.Trim();
+
+        if (displayName.Length == 0)
+        {
+            return TypedResults.ValidationProblem(
+                new Dictionary<string, string[]>
+                {
+                    ["displayName"] = ["Display name is required."],
+                });
+        }
+
+        var attempt = await authAttempts.AcquireAsync(
+            AuthAttemptLimiter.RegisterKey(email),
+            cancellationToken);
+
+        if (!attempt.IsAllowed)
+        {
+            return TooManyAttempts(context, attempt.RetryAfter);
+        }
+
         var user = new ApplicationUser
         {
             Id = Guid.CreateVersion7(),
-            DisplayName = request.DisplayName.Trim(),
+            DisplayName = displayName,
             Email = email,
             UserName = email,
         };
@@ -116,11 +140,22 @@ public static class AuthEndpoints
         HttpContext context,
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
+        AuthAttemptLimiter authAttempts,
         IOptions<DemoOptions> demoOptions,
         IVehicleRepository vehicles,
         CancellationToken cancellationToken)
     {
-        var user = await userManager.FindByEmailAsync(request.Email.Trim());
+        var email = request.Email.Trim();
+        var attempt = await authAttempts.AcquireAsync(
+            AuthAttemptLimiter.LoginKey(email),
+            cancellationToken);
+
+        if (!attempt.IsAllowed)
+        {
+            return TooManyAttempts(context, attempt.RetryAfter);
+        }
+
+        var user = await userManager.FindByEmailAsync(email);
 
         if (user is not null)
         {
@@ -150,9 +185,19 @@ public static class AuthEndpoints
         IOptions<DemoOptions> demoOptions,
         DemoUserSeeder seeder,
         SignInManager<ApplicationUser> signInManager,
+        AuthAttemptLimiter authAttempts,
         IVehicleRepository vehicles,
         CancellationToken cancellationToken)
     {
+        var attempt = await authAttempts.AcquireAsync(
+            AuthAttemptLimiter.DemoKey,
+            cancellationToken);
+
+        if (!attempt.IsAllowed)
+        {
+            return TooManyAttempts(context, attempt.RetryAfter);
+        }
+
         var demo = demoOptions.Value;
 
         if (!demo.Enabled)
@@ -180,6 +225,23 @@ public static class AuthEndpoints
         await signInManager.SignOutAsync();
 
         return TypedResults.NoContent();
+    }
+
+    /// <summary>
+    /// docs/api.md: a 429 includes Retry-After. The retry window is the remaining
+    /// fixed window for the account or the shared demo key.
+    /// </summary>
+    private static ProblemHttpResult TooManyAttempts(HttpContext context, TimeSpan retryAfter)
+    {
+        context.Response.Headers.RetryAfter =
+            ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+
+        return TypedResults.Problem(
+            statusCode: StatusCodes.Status429TooManyRequests,
+            type: "https://tools.ietf.org/html/rfc6585#section-4",
+            title: "Too many requests.",
+            detail: "Too many authentication attempts. Try again later.",
+            instance: context.Request.Path);
     }
 
     private static async Task<Results<Ok<AuthUserResponse>, UnauthorizedHttpResult>> GetMeAsync(

@@ -263,16 +263,16 @@ Timeline with filters, edit and delete.
 - [x] Record create, edit, delete and filters work end to end
 - [x] Owner approves before continuing
 
-## [ ] Task 16: Health and issues API
+## [x] Task 16: Health and issues API
 
 `/vehicle/health` for components plus report and delete problem. Renewal attention is added in Task 22.
 
 **Acceptance criteria:**
-- [ ] Component response matches `docs/api.md`; renewal attention remains empty until Task 22
-- [ ] Issue open/resolve/reopen rules and duplicate 409 are tested
-- [ ] Untracked components cannot receive issues
-- [ ] No N+1 queries
-- [ ] Summary counts and attention ordering match `docs/domain.md`
+- [x] Component response matches `docs/api.md`; renewal attention remains empty until Task 22
+- [x] Issue open/resolve/reopen rules and duplicate 409 are tested
+- [x] Untracked components cannot receive issues
+- [x] No N+1 queries
+- [x] Summary counts and attention ordering match `docs/domain.md`
 
 **Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`; inspect SQL log; regenerate client
 **Dependencies:** 11, 13

@@ -11,10 +11,10 @@ import { loadVehicle, updateOdometer, type VehicleResult } from "@/features/vehi
 import { queryKeys } from "@/lib/query-keys";
 import { Odometer } from "./odometer";
 
-// Routes join the nav as their screens land (costs).
 const NAV_ITEMS = [
   { href: "/garage", label: "Garage" },
   { href: "/history", label: "History" },
+  { href: "/costs", label: "Costs" },
   { href: "/paperwork", label: "Paperwork" },
   { href: "/settings", label: "Settings" },
 ];

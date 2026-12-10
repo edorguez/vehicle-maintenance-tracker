@@ -363,10 +363,10 @@ API and Settings screen: car details, notes, tracked intervals with reset, odome
 **Scope:** M · **Model:** `opencode-go/glm-5.3`
 
 ### Checkpoint after Task 21
-- [ ] Tests and builds pass
-- [ ] Reviewer path works except costs, paperwork and motion
-- [ ] Try the demo yourself
-- [ ] Owner approves before continuing
+- [x] Tests and builds pass
+- [x] Reviewer path works except costs, paperwork and motion
+- [x] Try the demo yourself
+- [x] Owner approves before continuing
 
 ## [ ] Task 22: Paperwork (renewals)
 

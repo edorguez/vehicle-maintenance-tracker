@@ -46,6 +46,20 @@ describe("RouteFade", () => {
     expect(gsap.getTweensOf(content)).toHaveLength(0);
   });
 
+  it("clears the rise transform afterwards so fixed overlays keep the viewport", () => {
+    const { container } = render(<RouteFade>garage</RouteFade>);
+    const content = container.firstElementChild as HTMLElement;
+    const [tween] = gsap.getTweensOf(content);
+
+    expect(tween).toBeDefined();
+
+    // Finish the moment the way the browser would; the wrapper must not keep a
+    // non-none transform, or a fixed drawer/dialog would anchor to it.
+    tween?.progress(1);
+
+    expect(content.style.transform).toBe("");
+  });
+
   it("shows the page at once under reduced motion", () => {
     stubReducedMotion(true);
 

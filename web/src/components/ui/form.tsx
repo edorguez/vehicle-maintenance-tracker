@@ -80,12 +80,14 @@ export function Button({
   variant = "secondary",
   type = "button",
   onClick,
+  fullWidth = true,
 }: {
   children: ReactNode;
   pending: boolean;
   variant?: "primary" | "secondary";
   type?: "button" | "submit";
   onClick?: () => void;
+  fullWidth?: boolean;
 }) {
   const styles =
     variant === "primary"
@@ -97,7 +99,7 @@ export function Button({
       type={type}
       onClick={onClick}
       disabled={pending}
-      className={`w-full rounded-control px-4 py-2 disabled:cursor-not-allowed disabled:opacity-60 ${styles}`}
+      className={`${fullWidth ? "w-full" : ""} rounded-control px-4 py-2 disabled:cursor-not-allowed disabled:opacity-60 ${styles}`}
     >
       {children}
     </button>

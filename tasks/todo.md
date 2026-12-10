@@ -228,15 +228,15 @@ Finish record CRUD and mutation consistency.
 **Files likely touched:** `Application/Records`, endpoints, tests, generated client
 **Scope:** S · **Model:** `opencode-go/glm-5.3`
 
-## [ ] Task 14: Log service form
+## [x] Task 14: Log service form
 
 Drawer or dialog available on every authenticated vehicle route, for create and edit.
 
 **Acceptance criteria:**
-- [ ] All fields of US-4
-- [ ] Component multi-select grouped Parts, Fluids, Other
-- [ ] Invalid input is blocked with clear field messages
-- [ ] Record mutations invalidate records, health, vehicle, component history and costs
+- [x] All fields of US-4
+- [x] Component multi-select grouped Parts, Fluids, Other
+- [x] Invalid input is blocked with clear field messages
+- [x] Record mutations invalidate records, health, vehicle, component history and costs
 
 **Verification:** Component tests; manual save and edit
 **Dependencies:** 10, 13

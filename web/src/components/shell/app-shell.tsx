@@ -1,11 +1,14 @@
 "use client";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { signOut } from "@/features/auth/api";
 import { useGarageStore } from "@/features/garage/store";
-import { loadVehicle, updateOdometer, type VehicleResult, type VehicleState } from "@/features/vehicle/api";
+import { LogServiceForm } from "@/features/history/log-service-form";
+import { loadVehicle, updateOdometer, type VehicleResult } from "@/features/vehicle/api";
+import { queryKeys } from "@/lib/query-keys";
 import { Odometer } from "./odometer";
 
 // Routes join the nav as their screens land (history, costs, paperwork, settings).
@@ -15,31 +18,23 @@ const NAV_ITEMS = [{ href: "/garage", label: "Garage" }];
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [vehicle, setVehicle] = useState<VehicleState | null>(null);
+  const queryClient = useQueryClient();
+  const [logging, setLogging] = useState(false);
   const [pending, setPending] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-
-    loadVehicle().then((result) => {
-      if (active) {
-        setVehicle(result);
-      }
-    });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+  const vehicleQuery = useQuery({ queryKey: queryKeys.vehicle, queryFn: loadVehicle });
+  const vehicle = vehicleQuery.data ?? null;
 
   async function saveOdometer(mileage: number): Promise<VehicleResult> {
     const result = await updateOdometer(mileage);
 
     if (result.ok) {
-      setVehicle({ status: "found", vehicle: result.vehicle });
-      // Health and the component panel read this mileage; refresh the route so
-      // their server data (Task 16) recalculates with the new reading.
-      router.refresh();
+      queryClient.setQueryData(queryKeys.vehicle, {
+        status: "found",
+        vehicle: result.vehicle,
+      });
+      // Statuses derive from the mileage; health recalculates when it lands.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.health });
     }
 
     return result;
@@ -49,7 +44,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     setPending(true);
     await signOut();
 
-    // Clear user-scoped client state before the login screen can render.
+    // Clear every user-scoped cache before the login screen can render.
+    queryClient.clear();
     useGarageStore.setState({ selectedKey: null, hoveredKey: null });
 
     // Navigating to /login discards the signed-in tree; refreshing the current
@@ -98,9 +94,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <button
             type="button"
-            disabled
-            title="The service form arrives with the history screen"
-            className="rounded-control bg-scan px-3 py-1.5 text-meta font-semibold text-bay disabled:cursor-not-allowed disabled:opacity-60"
+            onClick={() => setLogging(true)}
+            className="rounded-control bg-scan px-3 py-1.5 text-meta font-semibold text-bay"
           >
             Log service
           </button>
@@ -117,6 +112,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <main className="px-4 py-4 lg:px-6 lg:py-6">{children}</main>
+
+      <LogServiceForm
+        open={logging}
+        onOpenChange={setLogging}
+        defaultMileage={
+          vehicle?.status === "found" ? Number(vehicle.vehicle.currentMileage) : undefined
+        }
+      />
     </div>
   );
 }

@@ -1,8 +1,10 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { signOut } from "@/features/auth/api";
 import { loadVehicle, updateOdometer } from "@/features/vehicle/api";
 import { useGarageStore } from "@/features/garage/store";
+import { queryKeys } from "@/lib/query-keys";
 import { AppShell } from "./app-shell";
 
 const navigation = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
@@ -20,6 +22,11 @@ vi.mock("@/features/auth/api", () => ({
 vi.mock("@/features/vehicle/api", () => ({
   loadVehicle: vi.fn(),
   updateOdometer: vi.fn(),
+}));
+
+vi.mock("@/features/history/log-service-form", () => ({
+  LogServiceForm: ({ open }: { open: boolean }) =>
+    open ? <div data-testid="log-service-form" /> : null,
 }));
 
 const loadVehicleMock = vi.mocked(loadVehicle);
@@ -40,6 +47,18 @@ const vehicle = {
   updatedAt: "2026-12-10T00:00:00Z",
 };
 
+function renderShell() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+  render(
+    <QueryClientProvider client={client}>
+      <AppShell>content</AppShell>
+    </QueryClientProvider>,
+  );
+
+  return { client };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   currentPath.value = "/garage";
@@ -49,7 +68,7 @@ beforeEach(() => {
 
 describe("AppShell", () => {
   it("shows the nav, the current mileage and the log-service action", async () => {
-    render(<AppShell>content</AppShell>);
+    renderShell();
 
     expect(screen.getByRole("link", { name: "Garage" })).toHaveAttribute(
       "aria-current",
@@ -60,12 +79,22 @@ describe("AppShell", () => {
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
   });
 
-  it("updates the odometer from the header", async () => {
+  it("opens the log-service form from the header", async () => {
+    renderShell();
+
+    expect(screen.queryByTestId("log-service-form")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Log service" }));
+
+    expect(await screen.findByTestId("log-service-form")).toBeInTheDocument();
+  });
+
+  it("updates the odometer and invalidates health", async () => {
+    const { client } = renderShell();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
     updateOdometerMock.mockResolvedValue({
       ok: true,
       vehicle: { ...vehicle, currentMileage: 54_100 },
     });
-    render(<AppShell>content</AppShell>);
 
     fireEvent.click(await screen.findByRole("button", { name: "Update" }));
     fireEvent.change(screen.getByLabelText("Odometer (mi)"), {
@@ -75,10 +104,11 @@ describe("AppShell", () => {
 
     expect(await screen.findByText("54,100 mi")).toBeInTheDocument();
     expect(updateOdometerMock).toHaveBeenCalledWith(54_100);
-    expect(navigation.refresh).toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.health });
   });
 
   it("keeps the editor open and shows the API message when saving fails", async () => {
+    renderShell();
     updateOdometerMock.mockResolvedValue({
       ok: false,
       status: 400,
@@ -87,7 +117,6 @@ describe("AppShell", () => {
         fieldErrors: {},
       },
     });
-    render(<AppShell>content</AppShell>);
 
     fireEvent.click(await screen.findByRole("button", { name: "Update" }));
     fireEvent.change(screen.getByLabelText("Odometer (mi)"), {
@@ -101,10 +130,12 @@ describe("AppShell", () => {
     expect(screen.getByLabelText("Odometer (mi)")).toBeInTheDocument();
   });
 
-  it("clears user state before returning to the login screen", async () => {
+  it("clears every user-scoped cache before returning to the login screen", async () => {
+    const { client } = renderShell();
+    client.setQueryData(queryKeys.records, { items: [] });
+    client.setQueryData(queryKeys.vehicle, { status: "found", vehicle });
     useGarageStore.setState({ selectedKey: "tires", hoveredKey: "brakes" });
     signOutMock.mockResolvedValue(undefined);
-    render(<AppShell>content</AppShell>);
 
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
@@ -112,6 +143,8 @@ describe("AppShell", () => {
       expect(signOutMock).toHaveBeenCalledOnce();
       expect(navigation.replace).toHaveBeenCalledWith("/login");
     });
+    // The records query is not mounted, so it proves the cache was cleared.
+    expect(client.getQueryData(queryKeys.records)).toBeUndefined();
     expect(useGarageStore.getState().selectedKey).toBeNull();
     expect(useGarageStore.getState().hoveredKey).toBeNull();
   });

@@ -1,13 +1,14 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
-import {
-  findComponent,
-  garageComponents,
-  statusDisplay,
-  type ComponentKey,
-} from "@/features/garage/catalog";
+import { loadHealth } from "@/features/garage/health-api";
+import { AttentionRail } from "@/features/garage/panel/attention-rail";
+import { ComponentPanel } from "@/features/garage/panel/component-panel";
+import { ModePill } from "@/features/garage/panel/mode-pill";
+import { displayForStatus } from "@/features/garage/status";
 import { useGarageStore } from "@/features/garage/store";
+import { queryKeys } from "@/lib/query-keys";
 
 const CarStage = dynamic(() => import("@/features/garage/three/car-stage"), {
   ssr: false,
@@ -18,27 +19,38 @@ const CarStage = dynamic(() => import("@/features/garage/three/car-stage"), {
   ),
 });
 
-function displayFor(key: ComponentKey) {
-  return statusDisplay[findComponent(key).status ?? "untracked"];
-}
-
+/**
+ * SPEC.md /garage: the 3D stage, the Parts/Fluids pill, the "Needs attention"
+ * rail and the component panel. The panel and the rail read one health query,
+ * so a status change refreshes both in the same tick.
+ */
 export default function GaragePage() {
-  const selectedKey = useGarageStore((state) => state.selectedKey);
+  const healthQuery = useQuery({ queryKey: queryKeys.health, queryFn: loadHealth });
+  const health = healthQuery.data ?? null;
+  const problem = healthQuery.isError ? healthQuery.error.message : null;
+
   const hoveredKey = useGarageStore((state) => state.hoveredKey);
-  const select = useGarageStore((state) => state.select);
   const hover = useGarageStore((state) => state.hover);
-  const hovered = hoveredKey ? findComponent(hoveredKey) : null;
-  const selected = selectedKey ? findComponent(selectedKey) : null;
+  // Hover names come from health so the label never disagrees with the list;
+  // the car still colours itself from its fixture until Task 19.
+  const hovered = health?.components.find((component) => component.key === hoveredKey) ?? null;
+  const hoveredDisplay = hovered ? displayForStatus(hovered.status) : null;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="space-y-4">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section aria-labelledby="garage-heading" className="min-w-0">
-          <h1 id="garage-heading" className="font-display text-heading">
-            Garage
-          </h1>
-          <p className="mt-1 text-meta text-ink-muted">
-            Spike fixture. Statuses are fake until the health API lands.
-          </p>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h1 id="garage-heading" className="font-display text-heading">
+                Garage
+              </h1>
+              <p className="mt-1 text-meta text-ink-muted">
+                Select a component on the car or in the list to inspect it.
+              </p>
+            </div>
+            <ModePill />
+          </div>
 
           <div
             className="relative mt-4 h-[45vh] min-h-[360px] overflow-hidden rounded-panel border border-line bg-panel lg:h-[60vh]"
@@ -48,72 +60,37 @@ export default function GaragePage() {
               <CarStage />
             </div>
             <p className="sr-only">
-              3D car view. The component list has the same information and works with a
-              keyboard.
+              3D car view. The component list has the same information and works
+              with a keyboard.
             </p>
 
-            {hovered ? (
+            {hovered && hoveredDisplay ? (
               <p className="pointer-events-none absolute left-4 top-4 rounded-control border border-line bg-bay/90 px-3 py-2 text-meta">
                 <span className="font-semibold">{hovered.name}</span>{" "}
-                <span className={displayFor(hovered.key).textClass}>
-                  {displayFor(hovered.key).symbol} {displayFor(hovered.key).label}
+                <span className={hoveredDisplay.textClass}>
+                  <span aria-hidden="true">{hoveredDisplay.symbol}</span>{" "}
+                  {hoveredDisplay.label}
                 </span>
               </p>
             ) : null}
           </div>
         </section>
 
-        <section
-          aria-labelledby="components-heading"
-          className="rounded-panel border border-line bg-panel p-4"
-        >
-          <h2 id="components-heading" className="font-display text-title">
-            Components
-          </h2>
-          <p className="mt-1 text-meta text-ink-muted">
-            Every part, fluid and untracked component is selectable.
-          </p>
+        <AttentionRail
+          attention={health?.attention ?? null}
+          pending={healthQuery.isPending}
+          problem={problem}
+        />
+      </div>
 
-          <ul className="mt-4 space-y-1">
-            {garageComponents.map((component) => {
-              const display = statusDisplay[component.status ?? "untracked"];
-              const isSelected = selectedKey === component.key;
-
-              return (
-                <li key={component.key}>
-                  <button
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => select(component.key)}
-                    onPointerEnter={() => hover(component.key)}
-                    onPointerLeave={() => hover(null)}
-                    onFocus={() => hover(component.key)}
-                    onBlur={() => hover(null)}
-                    className={`flex w-full items-center gap-2 rounded-control border px-3 py-2 text-left text-body ${
-                      isSelected
-                        ? "border-scan bg-bay"
-                        : "border-transparent hover:border-line hover:bg-bay/60"
-                    }`}
-                  >
-                    <span aria-hidden="true" className={display.textClass}>
-                      {display.symbol}
-                    </span>
-                    <span>{component.name}</span>
-                    <span className={`ml-auto text-meta ${display.textClass}`}>
-                      {display.label}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-
-          <p aria-live="polite" className="mt-4 border-t border-line pt-3 text-meta">
-            {selected
-              ? `Selected: ${selected.name} — ${displayFor(selected.key).label}`
-              : "Select a component to inspect it."}
-          </p>
-        </section>
+      <ComponentPanel
+        health={health}
+        pending={healthQuery.isPending}
+        problem={problem}
+        onRetry={() => {
+          void healthQuery.refetch();
+        }}
+      />
     </div>
   );
 }

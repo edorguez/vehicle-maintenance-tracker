@@ -1,8 +1,13 @@
 /**
- * Spike fixture for Task 5. The real catalog and statuses arrive from the API
- * in Tasks 11 and 16; the keys and demo statuses match docs/domain.md today.
+ * Spike fixture for the 3D car. The panel reads the live health API; the car
+ * switches to that data in Task 19, so these demo statuses still match
+ * docs/domain.md for now.
  */
-export type HealthStatus = "good" | "due-soon" | "overdue" | "needs-repair" | "no-data";
+import { statusDisplay, type StatusKey, type StatusTone } from "./status";
+
+export type { StatusTone } from "./status";
+
+export type HealthStatus = Exclude<StatusKey, "untracked">;
 export type ComponentGroup = "part" | "fluid" | "untracked";
 
 type ComponentDefinition = {
@@ -42,26 +47,8 @@ export const componentKeys: readonly ComponentKey[] = garageComponents.map(
   (component) => component.key,
 );
 
-export type StatusTone = "good" | "soon" | "alert" | "unknown";
-
-export const statusDisplay: Record<
-  HealthStatus | "untracked",
-  { symbol: string; label: string; textClass: string }
-> = {
-  good: { symbol: "●", label: "Good", textClass: "text-good" },
-  "due-soon": { symbol: "▲", label: "Due soon", textClass: "text-soon" },
-  overdue: { symbol: "■", label: "Overdue", textClass: "text-alert" },
-  "needs-repair": { symbol: "◆", label: "Needs repair", textClass: "text-alert" },
-  "no-data": { symbol: "○", label: "No data", textClass: "text-unknown" },
-  untracked: { symbol: "—", label: "Untracked", textClass: "text-unknown" },
-};
-
 export function statusTone(status: HealthStatus | null): StatusTone {
-  if (status === null) return "unknown";
-  if (status === "good") return "good";
-  if (status === "due-soon") return "soon";
-  if (status === "no-data") return "unknown";
-  return "alert";
+  return statusDisplay[status ?? "untracked"].tone;
 }
 
 export function findComponent(key: ComponentKey) {

@@ -204,6 +204,8 @@ ServiceRecord aggregate with components, pagination, filters, deterministic orde
 - [x] Filters, pagination and ownership are tested
 - [x] Filter validation and date inclusivity match `docs/api.md`
 
+**Review fixes:** bounded paging offsets, race-safe odometer raising under concurrent creates, and deterministic component-key order.
+
 **Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`; regenerate client
 **Dependencies:** 11
 **Files likely touched:** `Domain/Records`, `Application/Records`, configuration and migration, endpoints, tests

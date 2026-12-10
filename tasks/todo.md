@@ -243,6 +243,8 @@ Drawer or dialog available on every authenticated vehicle route, for create and 
 **Files likely touched:** `features/history/log-service-form.tsx`, schema, shell integration
 **Scope:** M · **Model:** `opencode-go/glm-5.3`
 
+**Review fixes:** bounded record dates to 1950 through UTC tomorrow; made the Parts/Fluids/Other groups programmatic fieldsets; enforced the odometer floor on manual corrections; restored the shared rate-limit partition helper; stopped the web proxy forwarding a browser-supplied `X-Forwarded-For` (auth rate-limit bypass). Deferred, not blocking: dialog focus order, save announcement, category cast, mileage prefill race, 401 during save, proxy matcher upkeep.
+
 ## [ ] Task 15: History screen
 
 Timeline with filters, edit and delete.

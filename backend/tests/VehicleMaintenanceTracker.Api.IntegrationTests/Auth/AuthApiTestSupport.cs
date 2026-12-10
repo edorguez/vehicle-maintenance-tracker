@@ -1,4 +1,6 @@
+using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.Hosting;
@@ -58,17 +60,20 @@ internal sealed class TestApiFactory : WebApplicationFactory<Program>
     private readonly string keysPath;
     private readonly int authPermitLimit;
     private readonly Action<DemoOptions>? configureDemo;
+    private readonly IPAddress? connectionAddress;
 
     public TestApiFactory(
         string connectionString,
         string keysPath,
         int authPermitLimit = GenerousAuthPermitLimit,
-        Action<DemoOptions>? demo = null)
+        Action<DemoOptions>? demo = null,
+        IPAddress? connectionAddress = null)
     {
         this.connectionString = connectionString;
         this.keysPath = keysPath;
         this.authPermitLimit = authPermitLimit;
         configureDemo = demo;
+        this.connectionAddress = connectionAddress;
         Directory.CreateDirectory(keysPath);
     }
 
@@ -94,6 +99,13 @@ internal sealed class TestApiFactory : WebApplicationFactory<Program>
             services.Configure<KeyManagementOptions>(options =>
                 options.XmlRepository = new FileSystemXmlRepository(
                     new DirectoryInfo(keysPath), NullLoggerFactory.Instance));
+
+            if (connectionAddress is not null)
+            {
+                // TestServer leaves RemoteIpAddress null, so forwarded headers would be
+                // ignored. Stand in for the proxy connection the compose stack provides.
+                services.AddSingleton<IStartupFilter>(new RemoteAddressStartupFilter(connectionAddress));
+            }
         });
     }
 
@@ -104,6 +116,21 @@ internal sealed class TestApiFactory : WebApplicationFactory<Program>
             .GetRequiredService<VehicleMaintenanceTrackerDbContext>()
             .Database.MigrateAsync(TestContext.Current.CancellationToken);
     }
+}
+
+/// <summary>Gives TestServer requests the remote address a real proxy connection would have.</summary>
+internal sealed class RemoteAddressStartupFilter(IPAddress address) : IStartupFilter
+{
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+    {
+        app.Use((context, nextMiddleware) =>
+        {
+            context.Connection.RemoteIpAddress = address;
+            return nextMiddleware(context);
+        });
+
+        next(app);
+    };
 }
 
 internal static class AuthTestClient

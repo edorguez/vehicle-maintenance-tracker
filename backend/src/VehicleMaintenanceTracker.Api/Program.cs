@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -74,6 +76,15 @@ builder.Services.ConfigureApplicationCookie(options =>
 
 builder.Services.Configure<AuthRateLimitingOptions>(
     builder.Configuration.GetSection(AuthRateLimitingOptions.SectionName));
+
+// Browsers reach the API through the web rewrite, so the connection address is the
+// web container. Next.js sets X-Forwarded-For; trust that one hop and nothing else.
+// Loopback stays in the default trust list for local `dotnet run` calls.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("172.16.0.0"), 12));
+});
 
 // SPEC.md: the demo account is seeded only where Demo__Enabled=true.
 builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection(DemoOptions.SectionName));
@@ -149,6 +160,9 @@ if (app.Configuration.GetValue("Database:MigrateOnStartup", defaultValue: true))
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+
+// Resolve the browser address before the rate limiter partitions on it.
+app.UseForwardedHeaders();
 
 // Runs before rate limiting so a rejected request cannot consume a permit.
 app.UseMiddleware<CsrfHeaderMiddleware>();

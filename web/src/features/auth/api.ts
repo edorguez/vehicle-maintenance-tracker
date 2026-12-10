@@ -60,8 +60,23 @@ export async function signOut(): Promise<void> {
   await logout();
 }
 
-export async function loadCurrentUser(): Promise<AuthUserResponse | null> {
+export type SessionState =
+  | { status: "signed-in"; user: AuthUserResponse }
+  | { status: "signed-out" }
+  | { status: "unavailable" };
+
+/**
+ * The session check used by signed-in routes. Only 401 means signed out: a 429
+ * or a 5xx must not look like an expired cookie and bounce the user to /login.
+ */
+export async function loadSession(): Promise<SessionState> {
   const { data, response } = await getCurrentUser();
 
-  return response?.ok === true && data ? data : null;
+  if (response?.status === 200 && data) {
+    return { status: "signed-in", user: data };
+  }
+
+  return response?.status === 401
+    ? { status: "signed-out" }
+    : { status: "unavailable" };
 }

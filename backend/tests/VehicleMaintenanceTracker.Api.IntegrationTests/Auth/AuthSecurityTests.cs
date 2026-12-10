@@ -99,6 +99,82 @@ public sealed class AuthRateLimitTests(AuthDatabaseFixture database)
         Assert.Equal(StatusCodes.Status429TooManyRequests, problem.Status);
     }
 
+    [Fact]
+    public async Task SessionRequests_AreNotCountedByTheCredentialRateLimit()
+    {
+        const int permitLimit = 3;
+        using var factory = new TestApiFactory(
+            database.ConnectionString, database.KeysPath, authPermitLimit: permitLimit);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+
+        // Registration spends the first permit; two failed logins exhaust the window.
+        using (var registration = await AuthTestClient.RegisterAsync(client, UniqueEmail("me-limit")))
+        {
+            Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
+        }
+
+        for (var attempt = 1; attempt < permitLimit; attempt++)
+        {
+            using var allowed = await AuthTestClient.LoginAsync(client, UniqueEmail("me-limit"));
+            Assert.Equal(HttpStatusCode.Unauthorized, allowed.StatusCode);
+        }
+
+        using (var blocked = await AuthTestClient.LoginAsync(client, UniqueEmail("me-limit")))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
+        }
+
+        // A page load reads the session; it must not spend a brute-force permit.
+        using var me = await client.GetAsync("/api/v1/auth/me", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, me.StatusCode);
+    }
+
+    [Fact]
+    public async Task CredentialRateLimit_PartitionsByTheForwardedClientIpFromTheTrustedProxy()
+    {
+        const int permitLimit = 2;
+        using var factory = new TestApiFactory(
+            database.ConnectionString,
+            database.KeysPath,
+            authPermitLimit: permitLimit,
+            connectionAddress: IPAddress.Loopback);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+
+        using (var first = await LoginFromAsync(client, "203.0.113.10"))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, first.StatusCode);
+        }
+
+        using (var second = await LoginFromAsync(client, "203.0.113.10"))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, second.StatusCode);
+        }
+
+        using (var blocked = await LoginFromAsync(client, "203.0.113.10"))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
+        }
+
+        // The web proxy forwards the browser's address, so another client has its own bucket.
+        using var anotherClient = await LoginFromAsync(client, "203.0.113.11");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, anotherClient.StatusCode);
+    }
+
+    private static Task<HttpResponseMessage> LoginFromAsync(HttpClient client, string forwardedFor)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/login")
+        {
+            Content = JsonContent.Create(new LoginBody("limited@example.com", "Demo!2345")),
+        };
+        request.Headers.Add("X-Forwarded-For", forwardedFor);
+
+        return client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
     private static string UniqueEmail(string prefix) =>
         $"{prefix}-{Guid.NewGuid():N}@example.com";
 }

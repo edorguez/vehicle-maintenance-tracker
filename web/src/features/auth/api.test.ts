@@ -135,13 +135,24 @@ describe("session helpers", () => {
   it("returns the signed-in user", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(user));
 
-    await expect(loadCurrentUser()).resolves.toEqual(user);
+    await expect(loadCurrentUser()).resolves.toEqual({ kind: "signedIn", user });
   });
 
-  it("returns null when the session has expired", async () => {
+  it("reports a signed-out visitor only for 401", async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }));
 
-    await expect(loadCurrentUser()).resolves.toBeNull();
+    await expect(loadCurrentUser()).resolves.toEqual({ kind: "signedOut" });
+  });
+
+  it("reports a rate-limited session check as an error instead of signed out", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ title: "Too many requests.", detail: "Too many authentication attempts." }, 429),
+    );
+
+    await expect(loadCurrentUser()).resolves.toEqual({
+      kind: "error",
+      message: "Too many authentication attempts.",
+    });
   });
 
   it("signs out with the CSRF header", async () => {

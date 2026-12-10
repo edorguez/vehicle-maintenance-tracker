@@ -60,8 +60,31 @@ export async function signOut(): Promise<void> {
   await logout();
 }
 
-export async function loadCurrentUser(): Promise<AuthUserResponse | null> {
-  const { data, response } = await getCurrentUser();
+/**
+ * The session check behind route guards. Only a 401 means signed out; a 429
+ * from the rate limiter or a network/server failure must not silently look
+ * like an expired session, or the user would be bounced to /login.
+ */
+export type CurrentUserResult =
+  | { kind: "signedIn"; user: AuthUserResponse }
+  | { kind: "signedOut" }
+  | { kind: "error"; message: string };
 
-  return response?.ok === true && data ? data : null;
+const SESSION_FALLBACK = "Could not check your session.";
+
+export async function loadCurrentUser(): Promise<CurrentUserResult> {
+  const { data, error, response } = await getCurrentUser();
+
+  if (response?.ok === true && data) {
+    return { kind: "signedIn", user: data };
+  }
+
+  if (response?.status === 401) {
+    return { kind: "signedOut" };
+  }
+
+  return {
+    kind: "error",
+    message: readProblem(error, SESSION_FALLBACK).message,
+  };
 }

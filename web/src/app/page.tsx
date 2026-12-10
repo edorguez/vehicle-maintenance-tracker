@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { loadCurrentUser, signOut } from "@/features/auth/api";
-import { Button } from "@/features/auth/auth-form";
+import { Button, FormProblem } from "@/features/auth/auth-form";
 import type { AuthUserResponse } from "@/lib/api-client";
 
 /**
@@ -14,6 +14,8 @@ import type { AuthUserResponse } from "@/lib/api-client";
 export default function Home() {
   const router = useRouter();
   const [user, setUser] = useState<AuthUserResponse | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
@@ -24,10 +26,12 @@ export default function Home() {
         return;
       }
 
-      if (current) {
-        setUser(current);
-      } else {
+      if (current.kind === "signedIn") {
+        setUser(current.user);
+      } else if (current.kind === "signedOut") {
         router.replace("/login");
+      } else {
+        setLoadError(current.message);
       }
     });
 
@@ -35,6 +39,21 @@ export default function Home() {
       active = false;
     };
   }, [router]);
+
+  async function retrySession() {
+    setChecking(true);
+    const current = await loadCurrentUser();
+    setChecking(false);
+
+    if (current.kind === "signedIn") {
+      setUser(current.user);
+      setLoadError(null);
+    } else if (current.kind === "signedOut") {
+      router.replace("/login");
+    } else {
+      setLoadError(current.message);
+    }
+  }
 
   async function handleSignOut() {
     setPending(true);
@@ -65,6 +84,13 @@ export default function Home() {
             </p>
             <Button pending={pending} onClick={handleSignOut}>
               Sign out
+            </Button>
+          </div>
+        ) : loadError ? (
+          <div className="space-y-3">
+            <FormProblem>{loadError}</FormProblem>
+            <Button pending={checking} onClick={retrySession}>
+              Try again
             </Button>
           </div>
         ) : (

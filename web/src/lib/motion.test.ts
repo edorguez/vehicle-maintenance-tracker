@@ -84,6 +84,33 @@ describe("motionPresets.garage", () => {
   });
 });
 
+describe("motionPresets.interaction", () => {
+  it("uses the DESIGN.md durations for hover, select, pill and route changes", () => {
+    const { hover, drawer, pill, route } = motionPresets.interaction;
+
+    expect(hover).toBe(0.15);
+    expect(drawer).toBe(0.3);
+    expect(pill).toBe(0.4);
+    // DESIGN.md caps route and list changes at 0.3 s.
+    expect(route).toBeLessThanOrEqual(0.3);
+  });
+});
+
+describe("motionPresets.serviceSaved", () => {
+  it("keeps the whole service-saved moment inside DESIGN.md's 1 s", () => {
+    const { scan, color, bar, countUp } = motionPresets.serviceSaved;
+    // The steps run together, so the moment is as long as its longest step.
+    const longest = Math.max(scan, color, bar, countUp);
+
+    expect(longest).toBeLessThanOrEqual(1);
+    // Every step does something, so none is a no-op placeholder.
+    expect(scan).toBeGreaterThan(0);
+    expect(color).toBeGreaterThan(0);
+    expect(bar).toBeGreaterThan(0);
+    expect(countUp).toBeGreaterThan(0);
+  });
+});
+
 describe("attachSkipOnInput", () => {
   it("skips the entrance on the first pointer, key, wheel or touch input", () => {
     const skip = vi.fn();

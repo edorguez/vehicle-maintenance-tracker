@@ -46,4 +46,12 @@ public interface IServiceRecordRepository
         CancellationToken cancellationToken);
 
     Task DeleteAsync(ServiceRecord record, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// docs/domain.md: a manual odometer correction cannot go below the highest
+    /// mileage already on a record. Null when the car has no records yet.
+    /// </summary>
+    Task<int?> HighestMileageForVehicleAsync(
+        Guid vehicleId,
+        CancellationToken cancellationToken);
 }

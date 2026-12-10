@@ -16,7 +16,7 @@ partial class VehicleMaintenanceTrackerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210025450_AddComponentIssues";
+    public override string LastMigrationId => "20261210153618_AddIntervalOverrides";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -228,6 +228,31 @@ partial class VehicleMaintenanceTrackerDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_service_record_components_component_key");
 
                 b.ToTable("service_record_components");
+            });
+
+        modelBuilder.Entity("VehicleMaintenanceTracker.Domain.Vehicles.IntervalOverride", b =>
+            {
+                b.Property<Guid>("VehicleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("vehicle_id");
+
+                b.Property<string>("ComponentKey")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("component_key");
+
+                b.Property<int?>("IntervalMiles")
+                    .HasColumnType("integer")
+                    .HasColumnName("interval_miles");
+
+                b.Property<int?>("IntervalMonths")
+                    .HasColumnType("integer")
+                    .HasColumnName("interval_months");
+
+                b.HasKey("VehicleId", "ComponentKey")
+                    .HasName("pk_interval_overrides");
+
+                b.ToTable("interval_overrides");
             });
 
         modelBuilder.Entity("VehicleMaintenanceTracker.Domain.Vehicles.Vehicle", b =>
@@ -443,6 +468,16 @@ partial class VehicleMaintenanceTrackerDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_service_record_components_service_records_service_record_id");
+            });
+
+        modelBuilder.Entity("VehicleMaintenanceTracker.Domain.Vehicles.IntervalOverride", b =>
+            {
+                b.HasOne("VehicleMaintenanceTracker.Domain.Vehicles.Vehicle", null)
+                    .WithMany()
+                    .HasForeignKey("VehicleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_interval_overrides_vehicles_vehicle_id");
             });
 
         modelBuilder.Entity("VehicleMaintenanceTracker.Domain.Vehicles.Vehicle", b =>

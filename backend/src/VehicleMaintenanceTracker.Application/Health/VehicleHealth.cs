@@ -5,8 +5,9 @@ using VehicleMaintenanceTracker.Domain.Issues;
 namespace VehicleMaintenanceTracker.Application.Health;
 
 /// <summary>
-/// One component's row in GET /vehicle/health. Intervals are the catalog
-/// defaults until Task 21 adds overrides, so <c>IsCustomInterval</c> stays false.
+/// One component's row in GET /vehicle/health. The interval is the override when
+/// one exists, otherwise the catalog default, and <c>IsCustomInterval</c> says
+/// which of the two the numbers came from.
 /// </summary>
 public sealed record ComponentHealthReport(
     string Key,

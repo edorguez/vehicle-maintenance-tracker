@@ -1,11 +1,13 @@
 using VehicleMaintenanceTracker.Domain.Components;
 using VehicleMaintenanceTracker.Domain.Health;
+using VehicleMaintenanceTracker.Domain.Vehicles;
 
 namespace VehicleMaintenanceTracker.Application.Health;
 
 /// <summary>
-/// Calculates the docs/domain.md health rules on read. Interval overrides
-/// arrive in Task 21, so every interval currently comes from the catalog.
+/// Calculates the docs/domain.md health rules on read, using each component's
+/// effective interval: the override when one exists, otherwise the catalog
+/// default.
 /// </summary>
 public sealed class GetVehicleHealth(
     IVehicleHealthRepository repository,
@@ -23,17 +25,19 @@ public sealed class GetVehicleHealth(
         var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
         var servicesByKey = source.Services.ToLookup(service => service.ComponentKey, StringComparer.Ordinal);
         var issuesByKey = source.Issues.ToLookup(issue => issue.ComponentKey, StringComparer.Ordinal);
+        var overridesByKey = source.IntervalOverrides.ToLookup(
+            intervalOverride => intervalOverride.ComponentKey,
+            StringComparer.Ordinal);
         var reports = new List<ComponentHealthReport>(ComponentCatalog.All.Count);
 
         foreach (var component in ComponentCatalog.All)
         {
             var services = servicesByKey[component.Key].ToArray();
             var latest = LatestService(services);
+            var intervalOverride = overridesByKey[component.Key].FirstOrDefault();
             var interval = component.Group == ComponentGroup.Untracked
                 ? null
-                : ServiceInterval.Create(
-                    component.DefaultIntervalMiles,
-                    component.DefaultIntervalMonths);
+                : EffectiveInterval(component, intervalOverride);
             var last = latest is null
                 ? null
                 : new ServicePoint(latest.PerformedOn, latest.Mileage);
@@ -59,7 +63,7 @@ public sealed class GetVehicleHealth(
                 last is null ? null : interval?.DueAtMileage(last),
                 interval?.Miles,
                 interval?.Months,
-                IsCustomInterval: false,
+                IsCustomInterval: intervalOverride is not null,
                 services.Sum(service => service.Cost),
                 openIssue));
         }
@@ -100,4 +104,19 @@ public sealed class GetVehicleHealth(
             .ThenByDescending(service => service.CreatedAt)
             .ThenByDescending(service => service.RecordId)
             .FirstOrDefault();
+
+    /// <summary>
+    /// docs/domain.md: an override replaces both dimensions of the catalog
+    /// default, so a null dimension switches that side of the interval off.
+    /// </summary>
+    private static ServiceInterval EffectiveInterval(
+        CatalogComponent component,
+        IntervalOverride? intervalOverride) =>
+        intervalOverride is null
+            ? ServiceInterval.Create(
+                component.DefaultIntervalMiles,
+                component.DefaultIntervalMonths)
+            : ServiceInterval.Create(
+                intervalOverride.IntervalMiles,
+                intervalOverride.IntervalMonths);
 }

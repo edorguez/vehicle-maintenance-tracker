@@ -1,8 +1,17 @@
+using VehicleMaintenanceTracker.Application.Records;
 using VehicleMaintenanceTracker.Domain.Vehicles;
 
 namespace VehicleMaintenanceTracker.Application.Vehicles;
 
-public sealed class UpdateOdometer(IVehicleRepository vehicles, TimeProvider timeProvider)
+/// <summary>
+/// Replaces the odometer reading by hand. docs/domain.md allows lowering it,
+/// but not below the highest mileage already on a service record, so the floor
+/// is read from the records before the vehicle validates the new value.
+/// </summary>
+public sealed class UpdateOdometer(
+    IVehicleRepository vehicles,
+    IServiceRecordRepository records,
+    TimeProvider timeProvider)
 {
     public async Task<VehicleWriteResult> ExecuteAsync(
         Guid ownerId,
@@ -16,9 +25,13 @@ public sealed class UpdateOdometer(IVehicleRepository vehicles, TimeProvider tim
             return VehicleWriteResult.NotFound();
         }
 
+        var highestRecordMileage = await records.HighestMileageForVehicleAsync(
+            vehicle.Id,
+            cancellationToken);
+
         try
         {
-            vehicle.UpdateMileage(mileage, timeProvider.GetUtcNow());
+            vehicle.UpdateMileage(mileage, highestRecordMileage, timeProvider.GetUtcNow());
         }
         catch (VehicleValidationException exception)
         {

@@ -130,6 +130,49 @@ describe("AppShell", () => {
     expect(screen.getByLabelText("Odometer (mi)")).toBeInTheDocument();
   });
 
+  it("will not send an empty odometer reading", async () => {
+    renderShell();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Update" }));
+    const input = screen.getByLabelText("Odometer (mi)");
+    fireEvent.change(input, { target: { value: "" } });
+
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    // Number("") is 0, so an unguarded submit would zero the reading.
+    fireEvent.submit(input.closest("form") as HTMLFormElement);
+
+    expect(updateOdometerMock).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter the odometer reading in whole miles.",
+    );
+  });
+
+  it("shows the record floor message instead of the generic validation summary", async () => {
+    renderShell();
+    updateOdometerMock.mockResolvedValue({
+      ok: false,
+      status: 400,
+      problem: {
+        message: "One or more validation errors occurred.",
+        fieldErrors: {
+          mileage: ["Mileage cannot be lower than the highest service record mileage (46,200)."],
+        },
+      },
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Update" }));
+    fireEvent.change(screen.getByLabelText("Odometer (mi)"), {
+      target: { value: "45000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Mileage cannot be lower than the highest service record mileage (46,200).",
+    );
+    expect(updateOdometerMock).toHaveBeenCalledWith(45_000);
+  });
+
   it("clears every user-scoped cache before returning to the login screen", async () => {
     const { client } = renderShell();
     client.setQueryData(queryKeys.records, { items: [] });

@@ -10,7 +10,8 @@ namespace VehicleMaintenanceTracker.Application.Health;
 public sealed record HealthSource(
     Vehicle Vehicle,
     IReadOnlyList<ComponentServiceEntry> Services,
-    IReadOnlyList<ComponentIssue> Issues);
+    IReadOnlyList<ComponentIssue> Issues,
+    IReadOnlyList<IntervalOverride> IntervalOverrides);
 
 /// <summary>One service record joined to one component it covered.</summary>
 public sealed record ComponentServiceEntry(

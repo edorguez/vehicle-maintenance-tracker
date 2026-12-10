@@ -84,11 +84,19 @@ public sealed class ServiceRecordRepository(VehicleMaintenanceTrackerDbContext c
         await transaction.CommitAsync(cancellationToken);
     }
 
-    public async Task DeleteAsync(ServiceRecord record, CancellationToken cancellationToken)
+    public Task DeleteAsync(ServiceRecord record, CancellationToken cancellationToken)
     {
         context.ServiceRecords.Remove(record);
-        await context.SaveChangesAsync(cancellationToken);
+        return context.SaveChangesAsync(cancellationToken);
     }
+
+    public Task<int?> HighestMileageForVehicleAsync(
+        Guid vehicleId,
+        CancellationToken cancellationToken) =>
+        context.ServiceRecords
+            .Where(record => record.VehicleId == vehicleId)
+            .Select(record => (int?)record.Mileage)
+            .MaxAsync(cancellationToken);
 
     public async Task<ServiceRecordPage> ListForVehicleAsync(
         Guid vehicleId,

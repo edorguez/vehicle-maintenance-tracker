@@ -41,6 +41,22 @@ public static class HealthEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        group.MapPut("/components/{key}/interval", SetIntervalAsync)
+            .WithName("SetComponentInterval")
+            .WithSummary("Set a custom service interval for a tracked component")
+            .Produces<ComponentHealthResponse>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapDelete("/components/{key}/interval", ResetIntervalAsync)
+            .WithName("ResetComponentInterval")
+            .WithSummary("Restore both catalog defaults for a tracked component's interval")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         return app;
     }
 
@@ -125,6 +141,70 @@ public static class HealthEndpoints
             : IssueNotFound(context);
     }
 
+    private static async Task<
+        Results<Ok<ComponentHealthResponse>, ValidationProblem, ProblemHttpResult, UnauthorizedHttpResult>>
+        SetIntervalAsync(
+            string key,
+            UpdateIntervalRequest request,
+            ClaimsPrincipal principal,
+            HttpContext context,
+            SetComponentInterval setComponentInterval,
+            CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(principal, out var ownerId))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var result = await setComponentInterval.ExecuteAsync(
+            ownerId,
+            key,
+            request.IntervalMiles,
+            request.IntervalMonths,
+            cancellationToken);
+
+        if (result is { Status: IntervalWriteStatus.Success, Component: { } component })
+        {
+            return TypedResults.Ok(ToResponse(component));
+        }
+
+        if (result.Status == IntervalWriteStatus.Invalid)
+        {
+            return TypedResults.ValidationProblem(ToValidationErrors(result.Errors));
+        }
+
+        return VehicleNotFound(context);
+    }
+
+    private static async Task<
+        Results<NoContent, ValidationProblem, ProblemHttpResult, UnauthorizedHttpResult>>
+        ResetIntervalAsync(
+            string key,
+            ClaimsPrincipal principal,
+            HttpContext context,
+            ResetComponentInterval resetComponentInterval,
+            CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(principal, out var ownerId))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var result = await resetComponentInterval.ExecuteAsync(ownerId, key, cancellationToken);
+
+        if (result.Status == IntervalResetStatus.Success)
+        {
+            return TypedResults.NoContent();
+        }
+
+        if (result.Status == IntervalResetStatus.Invalid)
+        {
+            return TypedResults.ValidationProblem(ToValidationErrors(result.Errors));
+        }
+
+        return VehicleNotFound(context);
+    }
+
     /// <summary>
     /// docs/domain.md: ownership comes from the signed-in account. No endpoint
     /// accepts a vehicle or owner id from the request body.
@@ -155,6 +235,12 @@ public static class HealthEndpoints
         result.Errors is null
             ? new Dictionary<string, string[]>()
             : new Dictionary<string, string[]>(result.Errors);
+
+    private static Dictionary<string, string[]> ToValidationErrors(
+        IReadOnlyDictionary<string, string[]>? errors) =>
+        errors is null
+            ? new Dictionary<string, string[]>()
+            : new Dictionary<string, string[]>(errors);
 
     private static HealthSummaryResponse ToResponse(HealthSummary summary) =>
         new(

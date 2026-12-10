@@ -39,6 +39,34 @@ internal static class HealthApiTestClient
     public static Task<HttpResponseMessage> DeleteIssueAsync(HttpClient client, Guid issueId) =>
         client.DeleteAsync($"{IssuesPath}/{issueId}", TestContext.Current.CancellationToken);
 
+    /// <summary>docs/api.md: PUT /vehicle/components/{key}/interval.</summary>
+    public static Task<HttpResponseMessage> SetIntervalAsync(
+        HttpClient client,
+        string componentKey,
+        int? intervalMiles,
+        int? intervalMonths) =>
+        client.PutAsJsonAsync(
+            $"{ComponentsPath}/{componentKey}/interval",
+            new IntervalBody(intervalMiles, intervalMonths),
+            TestContext.Current.CancellationToken);
+
+    /// <summary>docs/api.md: DELETE /vehicle/components/{key}/interval.</summary>
+    public static Task<HttpResponseMessage> ResetIntervalAsync(
+        HttpClient client,
+        string componentKey) =>
+        client.DeleteAsync(
+            $"{ComponentsPath}/{componentKey}/interval",
+            TestContext.Current.CancellationToken);
+
+    public static async Task<ComponentHealthDto> ReadComponentAsync(HttpResponseMessage response)
+    {
+        var component = await response.Content.ReadFromJsonAsync<ComponentHealthDto>(
+            TestContext.Current.CancellationToken);
+
+        Assert.NotNull(component);
+        return component;
+    }
+
     public static async Task<HealthDto> ReadHealthAsync(HttpResponseMessage response)
     {
         var health = await response.Content.ReadFromJsonAsync<HealthDto>(
@@ -62,6 +90,8 @@ internal static class HealthApiTestClient
 }
 
 internal sealed record IssueBody(string? Note);
+
+internal sealed record IntervalBody(int? IntervalMiles, int? IntervalMonths);
 
 internal sealed record IssueDto(
     Guid Id,

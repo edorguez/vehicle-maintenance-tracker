@@ -346,16 +346,16 @@ Details, history, log service for this component, report/manage problem and inte
 **Files likely touched:** `features/garage/drawer/*`
 **Scope:** M · **Model:** `opencode-go/glm-5.3`
 
-## [ ] Task 21: Service interval settings
+## [x] Task 21: Service interval settings
 
 API and Settings screen: car details, notes, tracked intervals with reset, odometer floor.
 
 **Acceptance criteria:**
-- [ ] Override changes status immediately
-- [ ] Reset restores both defaults
-- [ ] Shows "Check your owner's manual"
-- [ ] Manual odometer cannot go below the highest existing record
-- [ ] Untracked intervals are rejected
+- [x] Override changes status immediately
+- [x] Reset restores both defaults
+- [x] Shows "Check your owner's manual"
+- [x] Manual odometer cannot go below the highest existing record
+- [x] Untracked intervals are rejected
 
 **Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`; manual; regenerate client
 **Dependencies:** 16, 10

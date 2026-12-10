@@ -153,6 +153,11 @@ export type StatusResponse = {
     version: string;
 };
 
+export type UpdateIntervalRequest = {
+    intervalMiles?: null | number | string;
+    intervalMonths?: null | number | string;
+};
+
 export type UpdateOdometerRequest = {
     mileage: null | number | string;
 };
@@ -763,3 +768,73 @@ export type DeleteComponentIssueResponses = {
 };
 
 export type DeleteComponentIssueResponse = DeleteComponentIssueResponses[keyof DeleteComponentIssueResponses];
+
+export type ResetComponentIntervalData = {
+    body?: never;
+    path: {
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/vehicle/components/{key}/interval';
+};
+
+export type ResetComponentIntervalErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type ResetComponentIntervalError = ResetComponentIntervalErrors[keyof ResetComponentIntervalErrors];
+
+export type ResetComponentIntervalResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type ResetComponentIntervalResponse = ResetComponentIntervalResponses[keyof ResetComponentIntervalResponses];
+
+export type SetComponentIntervalData = {
+    body: UpdateIntervalRequest;
+    path: {
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/vehicle/components/{key}/interval';
+};
+
+export type SetComponentIntervalErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type SetComponentIntervalError = SetComponentIntervalErrors[keyof SetComponentIntervalErrors];
+
+export type SetComponentIntervalResponses = {
+    /**
+     * OK
+     */
+    200: ComponentHealthResponse;
+};
+
+export type SetComponentIntervalResponse = SetComponentIntervalResponses[keyof SetComponentIntervalResponses];

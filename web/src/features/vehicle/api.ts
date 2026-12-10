@@ -2,7 +2,9 @@ import {
   createVehicle as createVehicleRequest,
   getVehicle as getVehicleRequest,
   updateOdometer as updateOdometerRequest,
+  updateVehicle as updateVehicleRequest,
   type CreateVehicleRequest,
+  type UpdateVehicleRequest,
   type VehicleResponse,
 } from "@/lib/api-client";
 import { readProblem, type AuthProblem } from "@/features/auth/problem";
@@ -17,6 +19,7 @@ export type VehicleState =
   | { status: "unavailable" };
 
 const CREATE_FALLBACK = "Check the highlighted fields and try again.";
+const UPDATE_FALLBACK = "The car details could not be saved. Try again.";
 const ODOMETER_FALLBACK = "The odometer could not be saved. Try again.";
 
 /** docs/api.md: POST /vehicle creates the account's one car and returns 409 if it exists. */
@@ -29,6 +32,19 @@ export async function createVehicle(input: CreateVehicleRequest): Promise<Vehicl
         ok: false,
         status: response?.status ?? 0,
         problem: readProblem(error, CREATE_FALLBACK),
+      };
+}
+
+/** docs/api.md: PUT /vehicle updates make/model/year and the optional details. */
+export async function updateVehicle(input: UpdateVehicleRequest): Promise<VehicleResult> {
+  const { data, error, response } = await updateVehicleRequest({ body: input });
+
+  return data
+    ? { ok: true, vehicle: data }
+    : {
+        ok: false,
+        status: response?.status ?? 0,
+        problem: readProblem(error, UPDATE_FALLBACK),
       };
 }
 

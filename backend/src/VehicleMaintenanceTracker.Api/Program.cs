@@ -50,6 +50,8 @@ builder.Services.AddScoped<IVehicleHealthRepository, VehicleHealthRepository>();
 builder.Services.AddScoped<GetVehicleHealth>();
 builder.Services.AddScoped<ReportComponentIssue>();
 builder.Services.AddScoped<DeleteComponentIssue>();
+builder.Services.AddScoped<SetComponentInterval>();
+builder.Services.AddScoped<ResetComponentInterval>();
 
 builder.Services.AddAuthorization();
 

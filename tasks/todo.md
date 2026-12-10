@@ -92,16 +92,16 @@ Procedural X-ray car with one named group per catalog key, orbit, hover label, c
 - [ ] **3D go/no-go:** the car is good enough to continue or is simplified now
 - [ ] Owner approves before continuing
 
-## [ ] Task 6: Register, sign in, sign out API
+## [x] Task 6: Register, sign in, sign out API
 
 Identity with cookie auth, UUIDv7 user ids, CSRF header, lockout, rate limit, ProblemDetails and the first migration. Scope is register/login/logout/me.
 
 **Acceptance criteria:**
-- [ ] Register, login, logout and me endpoints in `docs/api.md` behave as documented
-- [ ] Missing CSRF returns 403; auth failures return 401, never a redirect
-- [ ] Password policy, lockout, rate limiting and cookie attributes are tested
-- [ ] Data Protection keys persist across an API restart
-- [ ] Integration tests cover success, failure, CSRF, ownership and duplicate email
+- [x] Register, login, logout and me endpoints in `docs/api.md` behave as documented
+- [x] Missing CSRF returns 403; auth failures return 401, never a redirect
+- [x] Password policy, lockout, rate limiting and cookie attributes are tested
+- [x] Data Protection keys persist across an API restart
+- [x] Integration tests cover success, failure, CSRF, ownership and duplicate email
 
 **Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`
 **Dependencies:** 3

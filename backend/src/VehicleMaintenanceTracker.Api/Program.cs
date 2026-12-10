@@ -1,21 +1,107 @@
+using System.Globalization;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Scalar.AspNetCore;
 using VehicleMaintenanceTracker.Api.Endpoints;
 using VehicleMaintenanceTracker.Api.Health;
+using VehicleMaintenanceTracker.Api.Middleware;
+using VehicleMaintenanceTracker.Api.RateLimiting;
+using VehicleMaintenanceTracker.Infrastructure.Identity;
 using VehicleMaintenanceTracker.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(options =>
+    options.CustomizeProblemDetails = ProblemDetailsCamelCase.Apply);
 builder.Services.AddOpenApi();
+// Enables data-annotation validation on minimal API request bodies (ASP.NET Core 10+).
+builder.Services.AddValidation();
 
 var connectionString = builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Connection string 'Default' is not configured.");
 
 builder.Services.AddDbContext<VehicleMaintenanceTrackerDbContext>(options =>
     options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
+
+builder.Services.AddAuthorization();
+
+builder.Services
+    .AddIdentityCore<ApplicationUser>(options =>
+    {
+        // docs/domain.md: password 8-128 characters with upper, lower, digit and symbol.
+        options.Password.RequiredLength = 8;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireUppercase = true;
+        options.Password.RequireNonAlphanumeric = true;
+        options.User.RequireUniqueEmail = true;
+
+        // SPEC.md security: lockout after 5 failures for 5 minutes.
+        options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+    })
+    .AddEntityFrameworkStores<VehicleMaintenanceTrackerDbContext>()
+    .AddSignInManager();
+
+builder.Services
+    .AddAuthentication(IdentityConstants.ApplicationScheme)
+    .AddIdentityCookies();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    // SPEC.md security: HttpOnly, SameSite=Strict, Path=/, Secure when served over HTTPS.
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    options.Cookie.Path = "/";
+});
+
+builder.Services.Configure<AuthRateLimitingOptions>(
+    builder.Configuration.GetSection(AuthRateLimitingOptions.SectionName));
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy(AuthRateLimitingOptions.PolicyName, httpContext =>
+    {
+        var auth = httpContext.RequestServices
+            .GetRequiredService<IOptions<AuthRateLimitingOptions>>().Value;
+
+        // Partition on the client IP only: a path would be an unbounded, attacker-chosen key.
+        return RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                AutoReplenishment = true,
+                PermitLimit = auth.PermitLimit,
+                QueueLimit = 0,
+                Window = auth.Window,
+            });
+    });
+
+    options.OnRejected = async (context, _) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+        }
+
+        await ApiProblems.WriteAsync(
+            context.HttpContext,
+            StatusCodes.Status429TooManyRequests,
+            "https://tools.ietf.org/html/rfc6585#section-4",
+            "Too many requests.",
+            "Too many authentication attempts. Try again later.");
+    };
+});
 
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
@@ -33,6 +119,13 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
+// Runs before rate limiting so a rejected request cannot consume a permit.
+app.UseMiddleware<CsrfHeaderMiddleware>();
+
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapOpenApi();
 app.MapScalarApiReference(options => options.WithTitle("Vehicle Maintenance Tracker API"));
 
@@ -48,6 +141,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 });
 
 app.MapStatusEndpoints();
+app.MapAuthEndpoints();
 
 app.Run();
 

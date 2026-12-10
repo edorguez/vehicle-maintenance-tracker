@@ -1,10 +1,13 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using VehicleMaintenanceTracker.Infrastructure.Identity;
 
 namespace VehicleMaintenanceTracker.Infrastructure.Persistence;
 
 public sealed class VehicleMaintenanceTrackerDbContext(
     DbContextOptions<VehicleMaintenanceTrackerDbContext> options)
-    : DbContext(options)
+    : IdentityUserContext<ApplicationUser, Guid>(options)
 {
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

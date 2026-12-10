@@ -194,6 +194,27 @@ async function main() {
 
     await signInForOnboarding(publicPage);
     blocking += await analyse(publicPage, "/onboarding", results);
+
+    // The same public screens at the narrow breakpoint, where the login scene
+    // reorders the car below the form.
+    await publicPage.setViewportSize({ width: 390, height: 844 });
+    await publicPage.goto(new URL("/login", BASE_URL).toString(), {
+      waitUntil: "domcontentloaded",
+    });
+    await publicPage.getByRole("heading", { name: "Sign in" }).waitFor();
+    blocking += await analyse(publicPage, "/login @390", results);
+
+    await publicPage.goto(new URL("/register", BASE_URL).toString(), {
+      waitUntil: "domcontentloaded",
+    });
+    await publicPage.getByRole("heading", { name: "Create an account" }).waitFor();
+    blocking += await analyse(publicPage, "/register @390", results);
+
+    await publicPage.goto(new URL("/onboarding", BASE_URL).toString(), {
+      waitUntil: "domcontentloaded",
+    });
+    await publicPage.getByRole("heading", { name: "Add your car" }).waitFor();
+    blocking += await analyse(publicPage, "/onboarding @390", results);
     await publicContext.close();
 
     // Signed-in routes, drawer and dialogs.
@@ -227,6 +248,32 @@ async function main() {
     await page.getByRole("dialog").waitFor();
     await page.getByRole("heading", { name: "Log service" }).waitFor();
     blocking += await analyse(page, "/garage log service", results);
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+
+    // The same signed-in screens at 390 px: the header wraps, the drawer becomes
+    // a bottom sheet and Paperwork turns its table into labelled blocks.
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    for (const route of ["/garage", "/history", "/costs", "/paperwork", "/settings"]) {
+      await waitForRoute(page, route);
+      blocking += await analyse(page, `${route} @390`, results);
+    }
+
+    await waitForRoute(page, "/garage");
+    await page
+      .getByRole("button", { name: /Tires and wheels/ })
+      .first()
+      .click();
+    await page.locator("#component-drawer-heading").waitFor();
+    blocking += await analyse(page, "/garage drawer @390", results);
+
+    await page.getByRole("button", { name: "Close component details" }).click();
+    await page.locator("#component-drawer-heading").waitFor({ state: "detached" });
+
+    await page.getByRole("button", { name: "Log service" }).first().click();
+    await page.getByRole("dialog").waitFor();
+    blocking += await analyse(page, "/garage log service @390", results);
 
     await appContext.close();
   } finally {

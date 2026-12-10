@@ -11,6 +11,15 @@ import { client } from "./api/client.gen";
  */
 client.setConfig({ baseUrl: "" });
 
+/**
+ * docs/api.md: every unsafe request carries `X-CSRF: 1`; the cookie is
+ * SameSite=Strict, so this header proves the browser client made the call.
+ * Set once here so generated SDK calls and hand-written calls agree.
+ */
+export const CSRF_HEADER = { name: "X-CSRF", value: "1" } as const;
+
+client.setConfig({ headers: { [CSRF_HEADER.name]: CSRF_HEADER.value } });
+
 export const apiClient = client;
 
 export * from "./api/sdk.gen";

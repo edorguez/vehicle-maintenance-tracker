@@ -123,15 +123,15 @@ Seed the demo user and add `/auth/demo`. The vehicle and history arrive in Tasks
 **Files likely touched:** `Infrastructure/Seeding`, `AuthEndpoints.cs`, tests
 **Scope:** S · **Model:** `opencode-go/glm-5.3`
 
-## [ ] Task 8: Login and register screens
+## [x] Task 8: Login and register screens
 
 Forms, generated API client, route protection and "Explore demo". No animation yet.
 
 **Acceptance criteria:**
-- [ ] Demo button reaches a signed-in page
-- [ ] Field errors from the API are shown
-- [ ] Signed-out users are sent to `/login`
-- [ ] Generated client is committed and `gen:api:check` passes
+- [x] Demo button reaches a signed-in page
+- [x] Field errors from the API are shown
+- [x] Signed-out users are sent to `/login`
+- [x] Generated client is committed and `gen:api:check` passes
 
 **Verification:** `pnpm -C web test`; `pnpm -C web gen:api:check`; manual flow in compose
 **Dependencies:** 7

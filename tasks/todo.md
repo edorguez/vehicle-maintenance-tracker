@@ -400,15 +400,15 @@ Totals, categories and 12 calendar buckets.
 **Files likely touched:** `Application/Stats`, endpoints, tests
 **Scope:** S · **Model:** `opencode-go/glm-5.3`
 
-## [ ] Task 24: Costs screen
+## [x] Task 24: Costs screen
 
 Totals and two small SVG charts, labelled service records only.
 
 **Acceptance criteria:**
-- [ ] Numbers match the demo records
-- [ ] Charts have text equivalents
-- [ ] Totals refresh after record mutations
-- [ ] Renewal costs are explicitly excluded
+- [x] Numbers match the demo records
+- [x] Charts have text equivalents
+- [x] Totals refresh after record mutations
+- [x] Renewal costs are explicitly excluded
 
 **Verification:** Component test; screenshot
 **Dependencies:** 17, 23

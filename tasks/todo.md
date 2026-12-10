@@ -332,6 +332,8 @@ Replace the fixture; sync hover and selection between the car, list and untracke
 
 Details, history, log service for this component, report/manage problem and interval link.
 
+> Task 19 left the selection surface as an inline card above the attention rail. This task must turn it into the `DESIGN.md` right drawer (bottom sheet below 900px) instead of layering actions onto the card, per the Task 19 review.
+
 **Acceptance criteria:**
 - [ ] Saving updates car, list and rail without reload
 - [ ] Report problem turns the part Needs repair

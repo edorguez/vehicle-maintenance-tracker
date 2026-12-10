@@ -24,6 +24,17 @@ export type CatalogResponse = {
     items: Array<CatalogComponentResponse>;
 };
 
+export type CreateServiceRecordRequest = {
+    performedOn: null | string;
+    mileage: null | number | string;
+    title: null | string;
+    category: null | string;
+    cost: null | number | string;
+    shop?: null | string;
+    notes?: null | string;
+    componentKeys?: null | Array<string>;
+};
+
 export type CreateVehicleRequest = {
     make: null | string;
     model: null | string;
@@ -63,6 +74,27 @@ export type RegisterRequest = {
     displayName: string;
     email: string;
     password: string;
+};
+
+export type ServiceRecordPageResponse = {
+    items: Array<ServiceRecordResponse>;
+    page: number | string;
+    pageSize: number | string;
+    total: number | string;
+};
+
+export type ServiceRecordResponse = {
+    id: string;
+    performedOn: string;
+    mileage: number | string;
+    title: string;
+    category: string;
+    cost: number | string;
+    shop: null | string;
+    notes: null | string;
+    componentKeys: Array<string>;
+    createdAt: string;
+    updatedAt: string;
 };
 
 export type StatusResponse = {
@@ -399,3 +431,76 @@ export type UpdateOdometerResponses = {
 };
 
 export type UpdateOdometerResponse = UpdateOdometerResponses[keyof UpdateOdometerResponses];
+
+export type ListServiceRecordsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        component?: string;
+        category?: string;
+        from?: string;
+        to?: string;
+        page?: number | string;
+        pageSize?: number | string;
+    };
+    url: '/api/v1/service-records';
+};
+
+export type ListServiceRecordsErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type ListServiceRecordsError = ListServiceRecordsErrors[keyof ListServiceRecordsErrors];
+
+export type ListServiceRecordsResponses = {
+    /**
+     * OK
+     */
+    200: ServiceRecordPageResponse;
+};
+
+export type ListServiceRecordsResponse = ListServiceRecordsResponses[keyof ListServiceRecordsResponses];
+
+export type CreateServiceRecordData = {
+    body: CreateServiceRecordRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/service-records';
+};
+
+export type CreateServiceRecordErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type CreateServiceRecordError = CreateServiceRecordErrors[keyof CreateServiceRecordErrors];
+
+export type CreateServiceRecordResponses = {
+    /**
+     * Created
+     */
+    201: ServiceRecordResponse;
+};
+
+export type CreateServiceRecordResponse = CreateServiceRecordResponses[keyof CreateServiceRecordResponses];

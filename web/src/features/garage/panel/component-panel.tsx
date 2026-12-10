@@ -141,12 +141,14 @@ function PanelBody({
 
 function useSelectHandlers(key: string) {
   const selectedKey = useGarageStore((state) => state.selectedKey);
+  const hoveredKey = useGarageStore((state) => state.hoveredKey);
   const select = useGarageStore((state) => state.select);
   const hover = useGarageStore((state) => state.hover);
   const componentKey = isComponentKey(key) ? key : null;
 
   return {
     selected: componentKey !== null && selectedKey === componentKey,
+    hovered: componentKey !== null && hoveredKey === componentKey,
     select: () => {
       if (componentKey !== null) {
         select(componentKey);
@@ -179,7 +181,9 @@ function ComponentRow({ component }: { component: ComponentHealthResponse }) {
       className={`grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-control border px-3 py-2 text-left ${
         row.selected
           ? "border-scan bg-bay"
-          : "border-transparent hover:border-line hover:bg-bay/60"
+          : row.hovered
+            ? "border-line bg-bay/60"
+            : "border-transparent hover:border-line hover:bg-bay/60"
       }`}
     >
       <span aria-hidden="true" className={display.textClass}>
@@ -232,7 +236,9 @@ function FluidGauge({ component }: { component: ComponentHealthResponse }) {
       className={`flex w-full items-start gap-3 rounded-control border p-3 text-left ${
         row.selected
           ? "border-scan bg-bay"
-          : "border-transparent hover:border-line hover:bg-bay/60"
+          : row.hovered
+            ? "border-line bg-bay/60"
+            : "border-transparent hover:border-line hover:bg-bay/60"
       }`}
     >
       <span

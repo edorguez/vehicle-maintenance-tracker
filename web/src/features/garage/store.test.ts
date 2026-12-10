@@ -3,13 +3,19 @@ import { useGarageStore } from "./store";
 
 describe("garage store", () => {
   beforeEach(() => {
-    useGarageStore.setState({ selectedKey: null, hoveredKey: null });
+    useGarageStore.setState({
+      selectedKey: null,
+      hoveredKey: null,
+      mode: "parts",
+      interacted: false,
+    });
   });
 
-  it("selects a component by key", () => {
+  it("selects a component by key and stops the idle rotation", () => {
     useGarageStore.getState().select("tires");
 
     expect(useGarageStore.getState().selectedKey).toBe("tires");
+    expect(useGarageStore.getState().interacted).toBe(true);
   });
 
   it("shares hover between the car and the list", () => {
@@ -23,6 +29,13 @@ describe("garage store", () => {
     useGarageStore.getState().hover(null);
 
     expect(useGarageStore.getState().hoveredKey).toBeNull();
+  });
+
+  it("clears the selection when the drawer closes", () => {
+    useGarageStore.getState().select("engine");
+    useGarageStore.getState().clearSelection();
+
+    expect(useGarageStore.getState().selectedKey).toBeNull();
   });
 
   it("starts on parts and switches the panel mode to fluids", () => {

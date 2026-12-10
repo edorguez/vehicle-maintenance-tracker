@@ -1,86 +1,108 @@
 "use client";
 
 import { Edges, Grid, OrbitControls } from "@react-three/drei";
-import type { ThreeEvent } from "@react-three/fiber";
-import { useEffect, useMemo, useState } from "react";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
+import type { ComponentHealthResponse } from "@/lib/api-client";
 import { readToken } from "@/lib/design-tokens";
-import { CAR_PARTS, type MeshShape, type PartMesh } from "../car-parts";
+import { CAR_PARTS, type MeshShape, type PartMesh, type Vec3 } from "../car-parts";
+import { statusesByKey, toneFor } from "../car-status";
 import {
   componentKeys,
   findComponent,
-  statusTone,
   type ComponentKey,
-  type StatusTone,
+  type ComponentGroup,
 } from "../catalog";
 import { useGarageStore } from "../store";
+import type { StatusTone } from "../status";
+import { emphasisFor, type PartEmphasis } from "./emphasis";
+import { focusPose, partCenter } from "./focus";
 import { pickComponentKey } from "./picking";
 import { autoRotateFor } from "./reduced-motion";
 
-type MaterialSet = {
-  base: Record<StatusTone, THREE.MeshStandardMaterial>;
-  active: Record<StatusTone, THREE.MeshStandardMaterial>;
-  shell: THREE.MeshStandardMaterial;
-  activeShell: THREE.MeshStandardMaterial;
+const TONES: readonly StatusTone[] = ["good", "soon", "alert", "unknown"];
+const EMPHASES: readonly PartEmphasis[] = ["active", "normal", "dim"];
+const FOCUS_SECONDS = 0.7;
+
+const partLook: Record<PartEmphasis, { emissiveIntensity: number; opacity: number }> = {
+  active: { emissiveIntensity: 0.9, opacity: 0.9 },
+  normal: { emissiveIntensity: 0.3, opacity: 0.62 },
+  dim: { emissiveIntensity: 0.05, opacity: 0.18 },
 };
 
-function createMaterial(tone: StatusTone, active: boolean): THREE.MeshStandardMaterial {
+const shellLook: Record<PartEmphasis, { emissiveIntensity: number; opacity: number }> = {
+  active: { emissiveIntensity: 0.25, opacity: 0.2 },
+  normal: { emissiveIntensity: 0.08, opacity: 0.12 },
+  dim: { emissiveIntensity: 0.08, opacity: 0.04 },
+};
+
+type MaterialSet = {
+  parts: Record<StatusTone, Record<PartEmphasis, THREE.MeshStandardMaterial>>;
+  shells: Record<PartEmphasis, THREE.MeshStandardMaterial>;
+};
+
+function createPartMaterial(tone: StatusTone, emphasis: PartEmphasis): THREE.MeshStandardMaterial {
   const color = readToken(tone);
+  const look = partLook[emphasis];
 
   return new THREE.MeshStandardMaterial({
     color,
     emissive: color,
-    emissiveIntensity: active ? 0.9 : 0.3,
+    emissiveIntensity: look.emissiveIntensity,
     metalness: 0.25,
     roughness: 0.45,
     transparent: true,
-    opacity: active ? 0.9 : 0.62,
+    opacity: look.opacity,
     depthWrite: false,
+  });
+}
+
+/** The body is a scan shell, so its emphasis is opacity rather than colour. */
+function createShellMaterial(emphasis: PartEmphasis): THREE.MeshStandardMaterial {
+  const look = shellLook[emphasis];
+
+  return new THREE.MeshStandardMaterial({
+    color: readToken("unknown"),
+    emissive: readToken("scan"),
+    emissiveIntensity: look.emissiveIntensity,
+    metalness: 0.1,
+    roughness: 0.3,
+    transparent: true,
+    opacity: look.opacity,
+    depthWrite: false,
+    side: THREE.DoubleSide,
   });
 }
 
 /** Materials are built once per mount and reused by every mesh. */
 function useMaterials(): MaterialSet {
   const materials = useMemo<MaterialSet>(() => {
-    const tones: readonly StatusTone[] = ["good", "soon", "alert", "unknown"];
-    const base = {} as Record<StatusTone, THREE.MeshStandardMaterial>;
-    const active = {} as Record<StatusTone, THREE.MeshStandardMaterial>;
+    const parts = {} as Record<StatusTone, Record<PartEmphasis, THREE.MeshStandardMaterial>>;
 
-    for (const tone of tones) {
-      base[tone] = createMaterial(tone, false);
-      active[tone] = createMaterial(tone, true);
+    for (const tone of TONES) {
+      parts[tone] = {} as Record<PartEmphasis, THREE.MeshStandardMaterial>;
+
+      for (const emphasis of EMPHASES) {
+        parts[tone][emphasis] = createPartMaterial(tone, emphasis);
+      }
     }
 
-    const shell = new THREE.MeshStandardMaterial({
-      color: readToken("unknown"),
-      emissive: readToken("scan"),
-      emissiveIntensity: 0.08,
-      metalness: 0.1,
-      roughness: 0.3,
-      transparent: true,
-      opacity: 0.12,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
+    const shells = {} as Record<PartEmphasis, THREE.MeshStandardMaterial>;
 
-    const activeShell = shell.clone();
-    activeShell.emissiveIntensity = 0.25;
-    activeShell.opacity = 0.2;
+    for (const emphasis of EMPHASES) {
+      shells[emphasis] = createShellMaterial(emphasis);
+    }
 
-    return {
-      base,
-      active,
-      shell,
-      activeShell,
-    };
+    return { parts, shells };
   }, []);
 
   useEffect(() => {
     return () => {
-      for (const material of Object.values(materials.base)) material.dispose();
-      for (const material of Object.values(materials.active)) material.dispose();
-      materials.shell.dispose();
-      materials.activeShell.dispose();
+      for (const tone of TONES) {
+        for (const emphasis of EMPHASES) materials.parts[tone][emphasis].dispose();
+      }
+      for (const emphasis of EMPHASES) materials.shells[emphasis].dispose();
     };
   }, [materials]);
 
@@ -150,10 +172,6 @@ function PartMeshView({
   );
 }
 
-function componentTone(key: ComponentKey): StatusTone {
-  return statusTone(findComponent(key).status);
-}
-
 function usePrefersReducedMotion(): boolean {
   const [reducedMotion, setReducedMotion] = useState(
     () =>
@@ -172,16 +190,132 @@ function usePrefersReducedMotion(): boolean {
   return reducedMotion;
 }
 
-export function CarScene() {
+type OrbitLike = {
+  target: THREE.Vector3;
+  update: () => void;
+};
+type FocusRequest = {
+  /** The selected key this click point belongs to. */
+  key: ComponentKey;
+  point: Vec3;
+};
+
+type CameraAnimation = {
+  fromPosition: THREE.Vector3;
+  fromTarget: THREE.Vector3;
+  toPosition: THREE.Vector3;
+  toTarget: THREE.Vector3;
+  elapsed: number;
+  /** A later orbit or zoom cancels the glide instead of fighting it. */
+  epoch: number;
+};
+
+/**
+ * DESIGN.md: click eases the camera to the part (0.7 s). Reduced motion jumps
+ * straight there. A selection from the list has no click point, so the part's
+ * centre is used instead.
+ */
+function CameraFocus({
+  selectedKey,
+  point,
+  reducedMotion,
+  interaction,
+}: {
+  selectedKey: ComponentKey | null;
+  point: Vec3 | null;
+  reducedMotion: boolean;
+  interaction: RefObject<number>;
+}) {
+  const camera = useThree((state) => state.camera);
+  const controls = useThree((state) => state.controls) as OrbitLike | null;
+  const animation = useRef<CameraAnimation | null>(null);
+
+  useEffect(() => {
+    if (selectedKey === null || controls === null) {
+      return;
+    }
+
+    const target = point ?? partCenter(selectedKey);
+    const pose = focusPose(
+      target,
+      [camera.position.x, camera.position.y, camera.position.z],
+      [controls.target.x, controls.target.y, controls.target.z],
+    );
+
+    if (reducedMotion) {
+      camera.position.set(...pose.position);
+      controls.target.set(...pose.target);
+      controls.update();
+      animation.current = null;
+      return;
+    }
+
+    animation.current = {
+      fromPosition: camera.position.clone(),
+      fromTarget: controls.target.clone(),
+      toPosition: new THREE.Vector3(...pose.position),
+      toTarget: new THREE.Vector3(...pose.target),
+      elapsed: 0,
+      epoch: interaction.current,
+    };
+  }, [selectedKey, point, reducedMotion, camera, controls, interaction]);
+
+  useFrame((_, delta) => {
+    const move = animation.current;
+
+    if (move === null || controls === null) {
+      return;
+    }
+
+    if (move.epoch !== interaction.current) {
+      animation.current = null;
+      return;
+    }
+
+    move.elapsed = Math.min(FOCUS_SECONDS, move.elapsed + delta);
+    const t = easeInOutCubic(move.elapsed / FOCUS_SECONDS);
+
+    camera.position.lerpVectors(move.fromPosition, move.toPosition, t);
+    controls.target.lerpVectors(move.fromTarget, move.toTarget, t);
+    controls.update();
+
+    if (move.elapsed >= FOCUS_SECONDS) {
+      animation.current = null;
+    }
+  });
+
+  return null;
+}
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+}
+
+function groupOf(key: ComponentKey): ComponentGroup {
+  return findComponent(key).group;
+}
+
+export function CarScene({
+  components,
+}: {
+  components: readonly ComponentHealthResponse[] | null;
+}) {
   const materials = useMaterials();
   const hoveredKey = useGarageStore((state) => state.hoveredKey);
   const selectedKey = useGarageStore((state) => state.selectedKey);
+  const mode = useGarageStore((state) => state.mode);
+  const interacted = useGarageStore((state) => state.interacted);
   const select = useGarageStore((state) => state.select);
   const hover = useGarageStore((state) => state.hover);
+  const interact = useGarageStore((state) => state.interact);
   const reducedMotion = usePrefersReducedMotion();
-  const [hasInteracted, setHasInteracted] = useState(false);
-  const autoRotate = autoRotateFor(hasInteracted, reducedMotion);
+  const [focus, setFocus] = useState<FocusRequest | null>(null);
+  const interaction = useRef(0);
+  const autoRotate = autoRotateFor(interacted, reducedMotion);
   const highlightedKey = hoveredKey ?? selectedKey;
+  const statuses = useMemo(() => statusesByKey(components), [components]);
+  const focusPoint =
+    focus !== null && focus.key === selectedKey ? focus.point : null;
 
   const handlePointerMove = (event: ThreeEvent<PointerEvent>) => {
     const key = pickComponentKey(event.intersections);
@@ -196,6 +330,7 @@ export function CarScene() {
 
     if (key) {
       select(key);
+      setFocus({ key, point: [event.point.x, event.point.y, event.point.z] });
     }
   };
 
@@ -216,16 +351,13 @@ export function CarScene() {
       <group onPointerMove={handlePointerMove} onClick={handleClick}>
         {componentKeys.map((key) => {
           const part = CAR_PARTS[key];
-          const tone = componentTone(key);
+          const tone = toneFor(statuses[key]);
           const isBody = key === "body";
           const isHighlighted = highlightedKey === key;
+          const emphasis = emphasisFor(groupOf(key), mode, isHighlighted);
           const material = isBody
-            ? isHighlighted
-              ? materials.activeShell
-              : materials.shell
-            : isHighlighted
-              ? materials.active[tone]
-              : materials.base[tone];
+            ? materials.shells[emphasis]
+            : materials.parts[tone][emphasis];
 
           return (
             <group key={key} name={key} userData={{ componentKey: key }}>
@@ -271,7 +403,17 @@ export function CarScene() {
         target={[0, 0.7, 0]}
         autoRotate={autoRotate}
         autoRotateSpeed={0.4}
-        onStart={() => setHasInteracted(true)}
+        onStart={() => {
+          interact();
+          interaction.current += 1;
+        }}
+      />
+
+      <CameraFocus
+        selectedKey={selectedKey}
+        point={focusPoint}
+        reducedMotion={reducedMotion}
+        interaction={interaction}
       />
     </>
   );

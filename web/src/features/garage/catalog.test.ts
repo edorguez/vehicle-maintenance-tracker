@@ -21,7 +21,7 @@ const expectedKeys = [
   "body",
 ];
 
-describe("garage fixture", () => {
+describe("garage catalog", () => {
   it("lists the 13 tracked and 3 untracked catalog keys", () => {
     expect(garageComponents.map((component) => component.key)).toEqual(expectedKeys);
     expect(garageComponents.filter((component) => component.group !== "untracked")).toHaveLength(13);
@@ -32,18 +32,9 @@ describe("garage fixture", () => {
     ).toEqual(["seats", "radio", "body"]);
   });
 
-  it("uses the demo seed statuses", () => {
-    const byKey = Object.fromEntries(
-      garageComponents.map((component) => [component.key, component.status]),
-    );
-
-    expect(byKey.suspension).toBe("needs-repair");
-    expect(byKey.tires).toBe("overdue");
-    expect(byKey["brake-fluid"]).toBe("overdue");
-    expect(byKey.battery).toBe("due-soon");
-    expect(byKey["engine-oil"]).toBe("due-soon");
-    expect(byKey.transmission).toBe("no-data");
-    expect(byKey.engine).toBe("good");
-    expect(byKey.seats).toBeNull();
+  it("carries no statuses, because the car and panel read live health", () => {
+    // Task 19 replaced the Task 5 fixture; statuses come from GET /vehicle/health
+    // through car-status.ts so the car can never disagree with the list.
+    expect(garageComponents.some((component) => "status" in component)).toBe(false);
   });
 });

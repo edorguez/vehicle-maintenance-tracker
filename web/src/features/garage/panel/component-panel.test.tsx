@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   ComponentHealthResponse,
@@ -272,6 +273,23 @@ describe("ComponentPanel", () => {
     fireEvent.pointerLeave(brakes);
 
     expect(useGarageStore.getState().hoveredKey).toBeNull();
+  });
+
+  it("highlights the row the car is hovering, in both directions", () => {
+    const { panel } = renderPanel();
+    const tires = within(panel).getByRole("button", { name: /Tires and wheels/ });
+
+    act(() => {
+      useGarageStore.getState().hover("tires");
+    });
+
+    expect(tires).toHaveClass("border-line");
+
+    act(() => {
+      useGarageStore.getState().hover(null);
+    });
+
+    expect(tires).not.toHaveClass("border-line");
   });
 
   it("switches to five tank gauges labelled Service life left in Fluids mode", () => {

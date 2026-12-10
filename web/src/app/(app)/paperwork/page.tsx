@@ -1,0 +1,135 @@
+"use client";
+
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import type { RenewalResponse } from "@/lib/api-client";
+import { queryKeys, RENEWAL_MUTATION_KEYS } from "@/lib/query-keys";
+import { deleteRenewalRecord, loadRenewals } from "@/features/paperwork/api";
+import { DeleteRenewalDialog } from "@/features/paperwork/delete-renewal-dialog";
+import { RenewalForm } from "@/features/paperwork/renewal-form";
+import { RenewalList } from "@/features/paperwork/renewal-list";
+
+/**
+ * US-11 / SPEC.md /paperwork: the renewals list with its status, add, edit and
+ * delete. Logging an Inspection service record does not renew an Inspection
+ * renewal, so this screen is the only place paperwork changes.
+ */
+export default function PaperworkPage() {
+  const queryClient = useQueryClient();
+  const renewalsQuery = useQuery({ queryKey: queryKeys.renewals, queryFn: loadRenewals });
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<RenewalResponse | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<RenewalResponse | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteProblem, setDeleteProblem] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+
+  async function confirmDelete() {
+    if (deleteTarget === null) {
+      return;
+    }
+
+    setDeleting(true);
+    setDeleteProblem(null);
+
+    const outcome = await deleteRenewalRecord(deleteTarget.id);
+
+    setDeleting(false);
+
+    if (!outcome.ok) {
+      setDeleteProblem(outcome.problem.message);
+      return;
+    }
+
+    setDeleteTarget(null);
+    setAnnouncement("Renewal deleted.");
+    // The renewal leaves Needs attention with the row, so health is refreshed too.
+    RENEWAL_MUTATION_KEYS.forEach((key) => {
+      void queryClient.invalidateQueries({ queryKey: key });
+    });
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <header>
+          <h1 className="font-display text-heading">Paperwork</h1>
+          <p className="mt-1 text-meta text-ink-muted">
+            Insurance, registration, inspection and warranty expiry dates. A service
+            record never renews one of these on its own.
+          </p>
+        </header>
+
+        <button
+          type="button"
+          onClick={() => {
+            setEditing(null);
+            setFormOpen(true);
+          }}
+          className="rounded-control bg-scan px-3 py-1.5 text-meta font-semibold text-bay"
+        >
+          Add paperwork
+        </button>
+      </div>
+
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+
+      <section
+        aria-labelledby="renewals-heading"
+        className="mt-4 rounded-panel border border-line bg-panel p-4"
+      >
+        <h2 id="renewals-heading" className="font-display text-title">
+          Renewals
+        </h2>
+
+        <RenewalList
+          renewals={renewalsQuery.data ?? null}
+          pending={renewalsQuery.isPending}
+          problem={renewalsQuery.isError ? renewalsQuery.error.message : null}
+          onRetry={() => {
+            void renewalsQuery.refetch();
+          }}
+          onEdit={(renewal) => {
+            setEditing(renewal);
+            setFormOpen(true);
+          }}
+          onDelete={(renewal) => {
+            setDeleteProblem(null);
+            setDeleteTarget(renewal);
+          }}
+        />
+      </section>
+
+      <RenewalForm
+        open={formOpen}
+        onOpenChange={(open) => {
+          setFormOpen(open);
+          if (!open) {
+            setEditing(null);
+          }
+        }}
+        renewal={editing ?? undefined}
+      />
+
+      {deleteTarget !== null ? (
+        <DeleteRenewalDialog
+          type={deleteTarget.type}
+          pending={deleting}
+          problem={deleteProblem}
+          onOpenChange={(open) => {
+            if (!open) {
+              setDeleteTarget(null);
+              setDeleteProblem(null);
+            }
+          }}
+          onConfirm={() => {
+            void confirmDelete();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}

@@ -12,6 +12,17 @@ export type AuthUserResponse = {
     isDemo: boolean;
 };
 
+export type CreateVehicleRequest = {
+    make: null | string;
+    model: null | string;
+    year: null | number | string;
+    currentMileage: null | number | string;
+    nickname?: null | string;
+    plate?: null | string;
+    vin?: null | string;
+    notes?: null | string;
+};
+
 export type HttpValidationProblemDetails = {
     type?: null | string;
     title?: null | string;
@@ -45,6 +56,30 @@ export type RegisterRequest = {
 export type StatusResponse = {
     status: string;
     version: string;
+};
+
+export type UpdateVehicleRequest = {
+    make: null | string;
+    model: null | string;
+    year: null | number | string;
+    nickname?: null | string;
+    plate?: null | string;
+    vin?: null | string;
+    notes?: null | string;
+};
+
+export type VehicleResponse = {
+    id: string;
+    make: string;
+    model: string;
+    year: number | string;
+    currentMileage: number | string;
+    nickname: null | string;
+    plate: null | string;
+    vin: null | string;
+    notes: null | string;
+    createdAt: string;
+    updatedAt: string;
 };
 
 export type GetStatusData = {
@@ -195,3 +230,98 @@ export type GetCurrentUserResponses = {
 };
 
 export type GetCurrentUserResponse = GetCurrentUserResponses[keyof GetCurrentUserResponses];
+
+export type GetVehicleData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/vehicle';
+};
+
+export type GetVehicleErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type GetVehicleError = GetVehicleErrors[keyof GetVehicleErrors];
+
+export type GetVehicleResponses = {
+    /**
+     * OK
+     */
+    200: VehicleResponse;
+};
+
+export type GetVehicleResponse = GetVehicleResponses[keyof GetVehicleResponses];
+
+export type CreateVehicleData = {
+    body: CreateVehicleRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/vehicle';
+};
+
+export type CreateVehicleErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+};
+
+export type CreateVehicleError = CreateVehicleErrors[keyof CreateVehicleErrors];
+
+export type CreateVehicleResponses = {
+    /**
+     * Created
+     */
+    201: VehicleResponse;
+};
+
+export type CreateVehicleResponse = CreateVehicleResponses[keyof CreateVehicleResponses];
+
+export type UpdateVehicleData = {
+    body: UpdateVehicleRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/vehicle';
+};
+
+export type UpdateVehicleErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type UpdateVehicleError = UpdateVehicleErrors[keyof UpdateVehicleErrors];
+
+export type UpdateVehicleResponses = {
+    /**
+     * OK
+     */
+    200: VehicleResponse;
+};
+
+export type UpdateVehicleResponse = UpdateVehicleResponses[keyof UpdateVehicleResponses];

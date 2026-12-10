@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { DemoSignInData, DemoSignInErrors, DemoSignInResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetStatusData, GetStatusResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses } from './types.gen';
+import type { CreateVehicleData, CreateVehicleErrors, CreateVehicleResponses, DemoSignInData, DemoSignInErrors, DemoSignInResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetStatusData, GetStatusResponses, GetVehicleData, GetVehicleErrors, GetVehicleResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, UpdateVehicleData, UpdateVehicleErrors, UpdateVehicleResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -63,3 +63,32 @@ export const logout = <ThrowOnError extends boolean = false>(options?: Options<L
  * Return the signed-in account
  */
 export const getCurrentUser = <ThrowOnError extends boolean = false>(options?: Options<GetCurrentUserData, ThrowOnError>): RequestResult<GetCurrentUserResponses, GetCurrentUserErrors, ThrowOnError> => (options?.client ?? client).get<GetCurrentUserResponses, GetCurrentUserErrors, ThrowOnError>({ url: '/api/v1/auth/me', ...options });
+
+/**
+ * Return the signed-in account's car
+ */
+export const getVehicle = <ThrowOnError extends boolean = false>(options?: Options<GetVehicleData, ThrowOnError>): RequestResult<GetVehicleResponses, GetVehicleErrors, ThrowOnError> => (options?.client ?? client).get<GetVehicleResponses, GetVehicleErrors, ThrowOnError>({ url: '/api/v1/vehicle', ...options });
+
+/**
+ * Create the signed-in account's car
+ */
+export const createVehicle = <ThrowOnError extends boolean = false>(options: Options<CreateVehicleData, ThrowOnError>): RequestResult<CreateVehicleResponses, CreateVehicleErrors, ThrowOnError> => (options.client ?? client).post<CreateVehicleResponses, CreateVehicleErrors, ThrowOnError>({
+    url: '/api/v1/vehicle',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Update the signed-in account's car details
+ */
+export const updateVehicle = <ThrowOnError extends boolean = false>(options: Options<UpdateVehicleData, ThrowOnError>): RequestResult<UpdateVehicleResponses, UpdateVehicleErrors, ThrowOnError> => (options.client ?? client).put<UpdateVehicleResponses, UpdateVehicleErrors, ThrowOnError>({
+    url: '/api/v1/vehicle',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});

@@ -11,6 +11,7 @@ using VehicleMaintenanceTracker.Api.Endpoints;
 using VehicleMaintenanceTracker.Api.Health;
 using VehicleMaintenanceTracker.Api.Middleware;
 using VehicleMaintenanceTracker.Api.RateLimiting;
+using VehicleMaintenanceTracker.Application.Vehicles;
 using VehicleMaintenanceTracker.Infrastructure.Identity;
 using VehicleMaintenanceTracker.Infrastructure.Persistence;
 using VehicleMaintenanceTracker.Infrastructure.Seeding;
@@ -28,6 +29,14 @@ var connectionString = builder.Configuration.GetConnectionString("Default")
 
 builder.Services.AddDbContext<VehicleMaintenanceTrackerDbContext>(options =>
     options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
+
+// docs/domain.md: calendar rules use the UTC clock, injected so domain tests are deterministic.
+builder.Services.AddSingleton(TimeProvider.System);
+
+builder.Services.AddScoped<IVehicleRepository, VehicleRepository>();
+builder.Services.AddScoped<CreateVehicle>();
+builder.Services.AddScoped<GetVehicle>();
+builder.Services.AddScoped<UpdateVehicle>();
 
 builder.Services.AddAuthorization();
 
@@ -164,6 +173,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 
 app.MapStatusEndpoints();
 app.MapAuthEndpoints();
+app.MapVehicleEndpoints();
 
 app.Run();
 

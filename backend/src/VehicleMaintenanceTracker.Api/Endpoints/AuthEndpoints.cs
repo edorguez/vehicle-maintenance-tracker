@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using VehicleMaintenanceTracker.Api.Contracts;
 using VehicleMaintenanceTracker.Api.RateLimiting;
+using VehicleMaintenanceTracker.Application.Vehicles;
 using VehicleMaintenanceTracker.Infrastructure.Identity;
 using VehicleMaintenanceTracker.Infrastructure.Persistence;
 using VehicleMaintenanceTracker.Infrastructure.Seeding;
@@ -98,7 +99,9 @@ public static class AuthEndpoints
         // docs/api.md: registration signs the account in.
         await signInManager.SignInAsync(user, isPersistent: false);
 
-        return TypedResults.Created(MePath, ToResponse(user, demoOptions.Value));
+        return TypedResults.Created(
+            MePath,
+            ToResponse(user, hasVehicle: false, demoOptions.Value));
     }
 
     private static async Task<Results<Ok<AuthUserResponse>, ProblemHttpResult>> LoginAsync(
@@ -107,6 +110,7 @@ public static class AuthEndpoints
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
         IOptions<DemoOptions> demoOptions,
+        IVehicleRepository vehicles,
         CancellationToken cancellationToken)
     {
         var user = await userManager.FindByEmailAsync(request.Email.Trim());
@@ -121,7 +125,8 @@ public static class AuthEndpoints
 
             if (result.Succeeded)
             {
-                return TypedResults.Ok(ToResponse(user, demoOptions.Value));
+                var hasVehicle = await vehicles.ExistsForOwnerAsync(user.Id, cancellationToken);
+                return TypedResults.Ok(ToResponse(user, hasVehicle, demoOptions.Value));
             }
         }
 
@@ -137,7 +142,9 @@ public static class AuthEndpoints
         HttpContext context,
         IOptions<DemoOptions> demoOptions,
         DemoUserSeeder seeder,
-        SignInManager<ApplicationUser> signInManager)
+        SignInManager<ApplicationUser> signInManager,
+        IVehicleRepository vehicles,
+        CancellationToken cancellationToken)
     {
         var demo = demoOptions.Value;
 
@@ -157,7 +164,8 @@ public static class AuthEndpoints
         // password every visitor already knows.
         await signInManager.SignInAsync(user, isPersistent: false);
 
-        return TypedResults.Ok(ToResponse(user, demo));
+        var hasVehicle = await vehicles.ExistsForOwnerAsync(user.Id, cancellationToken);
+        return TypedResults.Ok(ToResponse(user, hasVehicle, demo));
     }
 
     private static async Task<NoContent> LogoutAsync(SignInManager<ApplicationUser> signInManager)
@@ -170,22 +178,29 @@ public static class AuthEndpoints
     private static async Task<Results<Ok<AuthUserResponse>, UnauthorizedHttpResult>> GetMeAsync(
         ClaimsPrincipal principal,
         UserManager<ApplicationUser> userManager,
-        IOptions<DemoOptions> demoOptions)
+        IOptions<DemoOptions> demoOptions,
+        IVehicleRepository vehicles,
+        CancellationToken cancellationToken)
     {
         var user = await userManager.GetUserAsync(principal);
 
         return user is null
             ? TypedResults.Unauthorized()
-            : TypedResults.Ok(ToResponse(user, demoOptions.Value));
+            : TypedResults.Ok(ToResponse(
+                user,
+                await vehicles.ExistsForOwnerAsync(user.Id, cancellationToken),
+                demoOptions.Value));
     }
 
-    private static AuthUserResponse ToResponse(ApplicationUser user, DemoOptions demo) =>
+    private static AuthUserResponse ToResponse(
+        ApplicationUser user,
+        bool hasVehicle,
+        DemoOptions demo) =>
         new(
             user.Id,
             user.Email ?? string.Empty,
             user.DisplayName,
-            // The vehicle aggregate arrives in Task 9.
-            HasVehicle: false,
+            hasVehicle,
             // The single documented demo account is recognised by its configured
             // email; docs/domain.md keeps the identity tables to display_name.
             IsDemo: string.Equals(user.Email, demo.Email, StringComparison.OrdinalIgnoreCase));

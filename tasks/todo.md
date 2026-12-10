@@ -138,15 +138,17 @@ Forms, generated API client, route protection and "Explore demo". No animation y
 **Files likely touched:** `web/src/app/login`, `web/src/app/register`, `web/src/features/auth/*`, `web/src/lib/api/*`
 **Scope:** M · **Model:** `opencode-go/glm-5.3`
 
-## [ ] Task 9: Vehicle API
+## [x] Task 9: Vehicle API
 
 Vehicle aggregate: create, read and update vehicle details. Odometer update arrives with the highest-record floor once records exist.
 
 **Acceptance criteria:**
-- [ ] Vehicle invariants in `docs/domain.md` are enforced
-- [ ] Second vehicle returns 409
-- [ ] Ownership and CSRF tests pass
-- [ ] No `owner_id` is accepted from the client
+- [x] Vehicle invariants in `docs/domain.md` are enforced
+- [x] Second vehicle returns 409
+- [x] Ownership and CSRF tests pass
+- [x] No `owner_id` is accepted from the client
+
+**Review fixes:** rebased onto the current Task 6 branch (startup migrations), reused the shared unique-violation helper, and proved update persistence with a re-read test.
 
 **Verification:** `dotnet test backend/VehicleMaintenanceTracker.slnx`
 **Dependencies:** 6

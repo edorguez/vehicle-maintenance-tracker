@@ -1,0 +1,46 @@
+@baseUrl = http://localhost:8080
+@csrf = 1
+
+### Sign in (or register) first so the cookie is available to the requests below.
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+X-CSRF: {{csrf}}
+
+{
+  "email": "alex@example.com",
+  "password": "Demo!2345"
+}
+
+### Create the signed-in account's car
+POST {{baseUrl}}/api/v1/vehicle
+Content-Type: application/json
+X-CSRF: {{csrf}}
+
+{
+  "make": "Toyota",
+  "model": "Corolla",
+  "year": 2019,
+  "currentMileage": 52300,
+  "nickname": "Daily",
+  "plate": "ABC1234",
+  "vin": "1ABCDE4EF5GH67890",
+  "notes": "Commute car"
+}
+
+### Read my car
+GET {{baseUrl}}/api/v1/vehicle
+
+### Update the car details (the odometer is unchanged)
+PUT {{baseUrl}}/api/v1/vehicle
+Content-Type: application/json
+X-CSRF: {{csrf}}
+
+{
+  "make": "Toyota",
+  "model": "Corolla",
+  "year": 2019,
+  "nickname": "Daily driver",
+  "plate": "ABC1234",
+  "vin": "1ABCDE4EF5GH67890",
+  "notes": "Commutes 40 miles a day"
+}

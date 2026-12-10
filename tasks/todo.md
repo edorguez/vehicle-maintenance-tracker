@@ -415,20 +415,22 @@ Totals and two small SVG charts, labelled service records only.
 **Files likely touched:** `web/src/app/costs`, `features/costs/*`
 **Scope:** S · **Model:** `opencode-go/glm-5.3`
 
-## [ ] Task 25: Login and ignition motion
+## [x] Task 25: Login and ignition motion
 
 Outline draw, headline reveal and transition into the garage.
 
 **Acceptance criteria:**
-- [ ] Form is usable immediately
-- [ ] Reduced motion is respected
-- [ ] No three.js in login route chunks
-- [ ] Tween cleanup is tested
+- [x] Form is usable immediately
+- [x] Reduced motion is respected
+- [x] No three.js in login route chunks
+- [x] Tween cleanup is tested
 
 **Verification:** Manual with and without reduced motion; inspect build route chunks
 **Dependencies:** 8
 **Files likely touched:** `features/auth/*`, `web/src/lib/motion.ts`
 **Scope:** M · **Model:** `opencode-go/kimi-k3.1-pro`
+
+**Review fixes:** the entrance now runs on the pinned GSAP/`useGSAP` stack with `matchMedia`, holds its first frame in prerendered CSS so a hard load cannot paint the finished scene and rewind it, the garage uses the shared reduced-motion hook, and the tests cover the disabled-during-sweep contract, failure-path re-enabling and cancellation both on route change and mid-handover.
 
 ## [ ] Task 26: Garage entrance and diagnostic sweep
 

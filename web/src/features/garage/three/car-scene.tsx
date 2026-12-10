@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import type { ComponentHealthResponse } from "@/lib/api-client";
 import { readToken } from "@/lib/design-tokens";
+import { usePrefersReducedMotion } from "@/lib/motion";
 import { CAR_PARTS, type MeshShape, type PartMesh, type Vec3 } from "../car-parts";
 import { statusesByKey, toneFor } from "../car-status";
 import {
@@ -170,24 +171,6 @@ function PartMeshView({
       ) : null}
     </mesh>
   );
-}
-
-function usePrefersReducedMotion(): boolean {
-  const [reducedMotion, setReducedMotion] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
-
-  useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const handleChange = (event: MediaQueryListEvent) => setReducedMotion(event.matches);
-
-    query.addEventListener("change", handleChange);
-    return () => query.removeEventListener("change", handleChange);
-  }, []);
-
-  return reducedMotion;
 }
 
 type OrbitLike = {

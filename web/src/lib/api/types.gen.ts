@@ -121,6 +121,31 @@ export type LoginResponses = {
 
 export type LoginResponse = LoginResponses[keyof LoginResponses];
 
+export type DemoSignInData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/demo';
+};
+
+export type DemoSignInErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type DemoSignInError = DemoSignInErrors[keyof DemoSignInErrors];
+
+export type DemoSignInResponses = {
+    /**
+     * OK
+     */
+    200: AuthUserResponse;
+};
+
+export type DemoSignInResponse = DemoSignInResponses[keyof DemoSignInResponses];
+
 export type LogoutData = {
     body?: never;
     path?: never;

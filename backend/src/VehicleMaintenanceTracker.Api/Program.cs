@@ -13,6 +13,7 @@ using VehicleMaintenanceTracker.Api.Middleware;
 using VehicleMaintenanceTracker.Api.RateLimiting;
 using VehicleMaintenanceTracker.Infrastructure.Identity;
 using VehicleMaintenanceTracker.Infrastructure.Persistence;
+using VehicleMaintenanceTracker.Infrastructure.Seeding;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -64,6 +65,10 @@ builder.Services.ConfigureApplicationCookie(options =>
 
 builder.Services.Configure<AuthRateLimitingOptions>(
     builder.Configuration.GetSection(AuthRateLimitingOptions.SectionName));
+
+// SPEC.md: the demo account is seeded only where Demo__Enabled=true.
+builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection(DemoOptions.SectionName));
+builder.Services.AddScoped<DemoUserSeeder>();
 
 builder.Services.AddRateLimiter(options =>
 {

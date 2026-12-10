@@ -1,11 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace VehicleMaintenanceTracker.Api.IntegrationTests;
 
-public sealed class StatusEndpointsTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class StatusEndpointsTests(ApiFactoryWithoutDatabase factory)
+    : IClassFixture<ApiFactoryWithoutDatabase>
 {
     [Fact]
     public async Task GetStatus_ReturnsOkAndVersion()

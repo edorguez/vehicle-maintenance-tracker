@@ -1,12 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace VehicleMaintenanceTracker.Api.IntegrationTests;
 
-public sealed class HealthEndpointsTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class HealthEndpointsTests(ApiFactoryWithoutDatabase factory)
+    : IClassFixture<ApiFactoryWithoutDatabase>
 {
     [Fact]
     public async Task GetHealthLive_ReturnsHealthy()

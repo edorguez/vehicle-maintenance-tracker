@@ -3,13 +3,12 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 
 namespace VehicleMaintenanceTracker.Api.IntegrationTests;
 
-public sealed class ErrorHandlingTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ErrorHandlingTests(ApiFactoryWithoutDatabase factory)
+    : IClassFixture<ApiFactoryWithoutDatabase>
 {
     [Fact]
     public async Task UnhandledException_ReturnsProblemDetailsWithoutInternalDetails()

@@ -116,6 +116,16 @@ if (!string.IsNullOrWhiteSpace(keysPath))
 
 var app = builder.Build();
 
+// SPEC.md: the API applies migrations on startup. Tests that do not need a
+// database set Database:MigrateOnStartup=false.
+if (app.Configuration.GetValue("Database:MigrateOnStartup", defaultValue: true))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider
+        .GetRequiredService<VehicleMaintenanceTrackerDbContext>()
+        .Database.MigrateAsync();
+}
+
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 

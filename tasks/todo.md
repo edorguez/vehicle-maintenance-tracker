@@ -536,10 +536,12 @@ Clean-machine run, versions re-checked, public repository, secret-history scan a
 
 **Acceptance criteria:**
 - [ ] All success criteria in `SPEC.md` are ticked
-- [ ] Pinned secret scanner reports no secrets in history
+- [x] Pinned secret scanner reports no secrets in history
 - [ ] Owner approves the clean-machine result
 - [ ] Owner approves making the repository public
 - [ ] Owner records and approves the 5-minute video
+
+**Release check:** `gitleaks 8.30.1` (the version CI pins) scanned the full history with `--log-opts="--all"` and found no leaks: 167 commits at `27ca604` before this task's commits, 180 at the merge `7922d7b`, 181 at the tip. A fresh clone with no `.env` came up healthy with `docker compose up --build`, the demo seed matched `docs/domain.md`, the reset restored it, and the full `CONSTRAINTS.md` suite, `pnpm -C web e2e` (6/6, twice) and `pnpm -C web a11y` passed against that stack, with `pnpm -C web a11y` now also a CI job. `SPEC.md` success criteria 1, 2, 3 and 6 are ticked; criterion 4 waits for the video on the measured machine, criterion 5 for the pull request's CI run and criterion 7 for the owner, so the first box above stays unticked. Evidence, the version re-check and the one drift (`@react-three/postprocessing 3.2.2` is in the spec's stack table but not installed or imported) are in `docs/release-checklist.md`. This task ran in the Task 32 session on `opencode-go/deepseek-v4.1-flash`, the only permitted model per `AGENTS.md` rule 10, not the `opencode-go/glm-5.3` in the Model line.
 
 **Verification:** `git clone` fresh; `docker compose up --build`; `gitleaks git --log-opts="--all" .`; owner release checklist
 **Dependencies:** 31

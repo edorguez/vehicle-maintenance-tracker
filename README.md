@@ -182,12 +182,14 @@ Domain line coverage is 93.49% (632/676 lines) against a 90% threshold, enforced
 assertion is weakened; [`docs/security-review.md`](docs/security-review.md) records mutation
 checks that break each security control on purpose to prove the tests fail.
 
-GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs six jobs on every
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs seven jobs on every
 pull request and on `main`: Backend (build with warnings as errors, format, tests, coverage), Web
 (lint, typecheck, tests, build), Compose and generated client (starts the stack, curls the
-skeleton, fails on a stale client), End-to-end (Playwright against a fresh stack), Dependencies
-(NuGet vulnerable packages and `pnpm audit --audit-level high`) and Secret history (gitleaks over
-the full Git history). Third-party actions are pinned by commit SHA.
+skeleton, fails on a stale client), End-to-end (Playwright against a fresh stack), Accessibility
+(`pnpm -C web a11y` against a fresh stack: axe on every route and overlay, Lighthouse on `/login`
+and `/history`, the keyboard path and the 390/900/1440 px checks), Dependencies (NuGet vulnerable
+packages and `pnpm audit --audit-level high`) and Secret history (the pinned gitleaks version over
+the pull request and, on `main`, the merged history). Third-party actions are pinned by commit SHA.
 
 The committed API client (`web/src/lib/api`) is generated from the running API's
 `/openapi/v1.json`; `pnpm -C web gen:api:check` fails CI when it drifts from the contract.
@@ -257,8 +259,8 @@ findings that were fixed and the risks left on purpose. The controls that matter
 - `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and
   `Content-Security-Policy: frame-ancestors 'none'` on every web route.
 - No secrets in the repository: the database and demo credentials are labelled development
-  defaults, `.env` files are ignored except `.env.example`, and CI scans the full Git history with
-  a pinned gitleaks version.
+  defaults, `.env` files are ignored except `.env.example`, CI runs the pinned gitleaks version on
+  every pull request and on `main`, and the release check scans the full history.
 
 ## Deployment notes
 
@@ -348,7 +350,7 @@ web/
   src/components/ui/                                # shared primitives
   src/lib/                                          # generated API client, motion presets, formatting
   e2e/                                              # Playwright flows
-docs/                                               # domain, api, decisions, demo script, security review, screenshots
+docs/                                               # domain, api, decisions, security review, screenshots
 tasks/                                              # plan.md, todo.md
 scripts/                                            # skills setup, domain coverage gate
 compose.yaml, .env.example, .github/workflows/ci.yml
@@ -364,6 +366,7 @@ compose.yaml, .env.example, .github/workflows/ci.yml
 | [`docs/api.md`](docs/api.md) | The v1 HTTP contract |
 | [`docs/decisions.md`](docs/decisions.md) | Architecture decisions and their accepted costs |
 | [`docs/security-review.md`](docs/security-review.md) | Security and code review: bounds, findings, mutations, residual risk |
+| [`docs/release-checklist.md`](docs/release-checklist.md) | The release check: clean clone, secret-history scan, version re-check and the owner's sign-off steps |
 | [`docs/skill-sources.md`](docs/skill-sources.md) | Reviewed skill sources, pins and licenses |
 | [`CONSTRAINTS.md`](CONSTRAINTS.md) | The quality bar every commit must clear |
 | [`tasks/plan.md`](tasks/plan.md), [`tasks/todo.md`](tasks/todo.md) | The plan and the task-by-task record |

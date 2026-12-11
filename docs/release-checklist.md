@@ -1,14 +1,14 @@
 # Release check
 
-Task 32 of `tasks/todo.md`. Run on 2026-12-10 on branch `task-32-release-check`, commit
-`27ca604`, from the repository root. Everything below was run for real; each line is a
-command with the output that proves it. Nothing here was inferred from an earlier task's
-notes.
+Task 32 of `tasks/todo.md`. Run on 2026-12-10 on branch `task-32-release-check`, starting
+from commit `27ca604`, from the repository root. Everything below was run for real; each
+line is a command with the output that proves it. Nothing here was inferred from an earlier
+task's notes.
 
-Two acceptance criteria of this task are deliberately **not** ticked and are not mine to
-tick: the secret-history row depends on the pinned scanner (proven below), while the three
-owner gates — the clean-machine result, the public repository and the 5-minute video — and
-the CI run on the pushed branch are for the owner and the orchestrator. Section 5 says
+Which task boxes this closes: the secret-history box is ticked on the scan in section 3.
+The other four stay unticked — the first because two `SPEC.md` criteria remain outside this
+build (a CI run on the pushed branch, and the owner's sign-off), and the other three are the
+owner's gates: the clean-machine result, the public repository and the video. Section 5 says
 exactly which `SPEC.md` success criteria are proven and which are not.
 
 ## 1. Checks
@@ -19,7 +19,7 @@ All commands run from the repository root.
 |---|---|
 | `dotnet build backend/VehicleMaintenanceTracker.slnx -warnaserror` | `Build succeeded. 0 Warning(s) 0 Error(s)` |
 | `dotnet format backend/VehicleMaintenanceTracker.slnx --verify-no-changes` | clean, exit 0 |
-| `dotnet tool restore` (implicit in the build) | pinned `dotnet-ef` restored |
+| `dotnet tool restore` | `Tool 'dotnet-ef' (version '11.0.1') was restored`, exit 0 |
 | `dotnet test backend/VehicleMaintenanceTracker.slnx` | `total: 382, failed: 0, succeeded: 382, skipped: 0` |
 | `./scripts/check-domain-coverage.sh` | `Domain line coverage: 93.49% (632/676 lines), threshold 90%` |
 | `pnpm -C web lint` | exit 0, `--max-warnings=0` |
@@ -110,7 +110,7 @@ docker compose down -v      # removes the containers, the database volume and th
 docker compose up --build   # exit 0; all three services healthy
 ```
 
-After the reset the demo account is byte-for-byte the documented seed again: the same
+After the reset the demo account is the documented seed again: the same
 `{good:7, dueSoon:2, overdue:2, needsRepair:1, noData:1}`, the seeded suspension issue
 (“Knocking noise from the front left over bumps”), $2,147.00 / $863.00 over 10 records and
 the same three renewals. A second `pnpm -C web e2e` on that reset stack passed 6/6 and left

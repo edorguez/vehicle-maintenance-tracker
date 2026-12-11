@@ -32,6 +32,7 @@ export function IntervalSettings({
   problem,
   onRetry,
 }: IntervalSettingsProps) {
+  const [announcement, setAnnouncement] = useState("");
   const defaultsByKey = new Map(
     (catalog ?? []).map((component) => [component.key, component]),
   );
@@ -50,6 +51,12 @@ export function IntervalSettings({
       <p className="mt-1 text-meta text-ink-muted">
         Generic estimates for service and inspection work, not sensor readings.
         Check your owner&apos;s manual.
+      </p>
+
+      {/* The saved row remounts from the server reply, so the confirmation has
+          to live above it or assistive tech never hears that the save worked. */}
+      <p role="status" className="sr-only">
+        {announcement}
       </p>
 
       {pending ? (
@@ -84,6 +91,7 @@ export function IntervalSettings({
                 key={`${component.key}:${component.intervalMiles}:${component.intervalMonths}:${component.isCustomInterval}`}
                 component={component}
                 defaults={defaultsByKey.get(component.key)}
+                onAnnounce={setAnnouncement}
               />
             </li>
           ))}
@@ -96,9 +104,10 @@ export function IntervalSettings({
 type IntervalRowProps = {
   component: ComponentHealthResponse;
   defaults?: CatalogComponentResponse;
+  onAnnounce: (message: string) => void;
 };
 
-function IntervalRow({ component, defaults }: IntervalRowProps) {
+function IntervalRow({ component, defaults, onAnnounce }: IntervalRowProps) {
   const queryClient = useQueryClient();
   const display = displayForStatus(component.status);
   const headingId = `interval-${component.key}-heading`;
@@ -131,8 +140,11 @@ function IntervalRow({ component, defaults }: IntervalRowProps) {
     // The reply is the recalculated component: patch it now so the status
     // changes in this tick, then refetch so the summary and attention list on
     // /garage follow the same truth. The row remounts from the new interval,
-    // which is itself the visible acknowledgement of the save.
+    // so the parent announces the save instead of a row that is about to go.
     applyComponent(queryClient, result.component);
+    onAnnounce(
+      `${component.name} interval saved: ${savedInterval(milesValue, monthsValue)}.`,
+    );
   }
 
   async function handleReset() {
@@ -150,6 +162,7 @@ function IntervalRow({ component, defaults }: IntervalRowProps) {
     // The 204 carries no body; health is calculated on read, so refetch it.
     // The remounted row shows the restored catalog default.
     void queryClient.invalidateQueries({ queryKey: queryKeys.health });
+    onAnnounce(`${component.name} interval reset to the catalog default.`);
   }
 
   return (
@@ -318,4 +331,14 @@ function problemText(message: string, fieldErrors: Record<string, string[]>): st
   const firstFieldError = Object.values(fieldErrors).flat()[0];
 
   return firstFieldError ?? message;
+}
+
+/** The saved interval in the same wording the row displays. */
+function savedInterval(miles: number | null, months: number | null): string {
+  const parts = [
+    miles === null ? null : `${formatMileage(miles)} mi`,
+    months === null ? null : `${months} months`,
+  ].filter((part): part is string => part !== null);
+
+  return parts.length === 0 ? "no interval" : parts.join(" / ");
 }

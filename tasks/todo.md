@@ -467,16 +467,16 @@ Pill, hover, camera, drawer, red-to-green hero moment and count-ups.
 - [x] Watch the motion and decide what to trim
 - [x] Owner approves before continuing
 
-## [ ] Task 28: Responsive and accessibility pass
+## [x] Task 28: Responsive and accessibility pass
 
 Check 390, 900 and 1440 px, keyboard and screen-reader basics, axe on every route and critical overlays.
 
 **Acceptance criteria:**
-- [ ] No horizontal scroll
-- [ ] Whole reviewer path works by keyboard
-- [ ] Axe has no serious/critical violations
-- [ ] Lighthouse accessibility ≥95 on login and history
-- [ ] Dialog/drawer focus trap and labels pass
+- [x] No horizontal scroll
+- [x] Whole reviewer path works by keyboard
+- [x] Axe has no serious/critical violations
+- [x] Lighthouse accessibility ≥95 on login and history
+- [x] Dialog/drawer focus trap and labels pass
 
 **Verification:** Axe command; Lighthouse command; screenshots; keyboard run
 **Dependencies:** 27

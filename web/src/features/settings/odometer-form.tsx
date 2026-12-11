@@ -24,8 +24,16 @@ export function OdometerForm({ currentMileage }: OdometerFormProps) {
 
   // The field is a number input, but an empty value parses to 0 and would save
   // a reading the user never typed. Only a whole number can be submitted.
-  const parsed = mileage.trim() === "" ? Number.NaN : Number(mileage);
+  const trimmed = mileage.trim();
+  const parsed = trimmed === "" ? Number.NaN : Number(mileage);
   const canSave = Number.isInteger(parsed);
+  // A disabled Save needs to say why it is disabled.
+  const hint =
+    trimmed === ""
+      ? "Enter a reading to save."
+      : canSave
+        ? null
+        : "Whole miles only. Remove the decimal to save.";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -88,9 +96,18 @@ export function OdometerForm({ currentMileage }: OdometerFormProps) {
               setError(null);
             }}
             aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "settings-odometer-error" : undefined}
+            aria-describedby={describedBy(hint, error)}
             className="w-32 rounded-control border border-line bg-bay px-2 py-1 font-mono text-meta text-ink aria-[invalid=true]:border-alert"
           />
+          {hint ? (
+            <p
+              id="settings-odometer-hint"
+              role="status"
+              className="mt-1 text-label text-ink-muted"
+            >
+              {hint}
+            </p>
+          ) : null}
         </div>
         <button
           type="submit"
@@ -113,4 +130,14 @@ export function OdometerForm({ currentMileage }: OdometerFormProps) {
       ) : null}
     </form>
   );
+}
+
+/** A hint explains a disabled Save; an error explains a rejected submit. */
+function describedBy(hint: string | null, error: string | null): string | undefined {
+  const ids = [
+    hint === null ? null : "settings-odometer-hint",
+    error === null ? null : "settings-odometer-error",
+  ].filter((id): id is string => id !== null);
+
+  return ids.length === 0 ? undefined : ids.join(" ");
 }

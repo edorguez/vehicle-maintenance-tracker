@@ -1,7 +1,8 @@
 "use client";
 
 import { Dialog } from "radix-ui";
-import { useState } from "react";
+import { useState, type RefObject } from "react";
+import { restoreDialogFocus } from "@/components/ui/restore-focus";
 
 type ReportProblemDialogProps = {
   open: boolean;
@@ -10,6 +11,7 @@ type ReportProblemDialogProps = {
   problem: string | null;
   onOpenChange: (open: boolean) => void;
   onSubmit: (note: string) => void;
+  triggerRef?: RefObject<HTMLElement | null>;
 };
 
 /**
@@ -25,12 +27,16 @@ export function ReportProblemDialog({
   problem,
   onOpenChange,
   onSubmit,
+  triggerRef,
 }: ReportProblemDialogProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-bay/85" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-panel border border-line bg-panel p-5 text-ink">
+        <Dialog.Content
+          onCloseAutoFocus={(event) => restoreDialogFocus(event, triggerRef)}
+          className="fixed left-1/2 top-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-panel border border-line bg-panel p-5 text-ink"
+        >
           {/* Mounted only while open, so every open starts with an empty note. */}
           <ReportProblemFields
             componentName={componentName}

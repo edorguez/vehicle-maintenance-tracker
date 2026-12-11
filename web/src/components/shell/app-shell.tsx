@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { signOut } from "@/features/auth/api";
 import { useGarageStore } from "@/features/garage/store";
 import { LogServiceForm } from "@/features/history/log-service-form";
@@ -25,6 +25,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const [logging, setLogging] = useState(false);
+  const logTriggerRef = useRef<HTMLButtonElement>(null);
   const [pending, setPending] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
 
@@ -75,7 +76,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
 
         <nav aria-label="Main">
-          <ul className="flex items-center gap-1">
+          <ul className="flex flex-wrap items-center gap-1">
             {NAV_ITEMS.map((item) => {
               const current = pathname === item.href;
 
@@ -108,6 +109,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <button
             type="button"
+            ref={logTriggerRef}
             onClick={() => setLogging(true)}
             className="rounded-control bg-scan px-3 py-1.5 text-meta font-semibold text-bay"
           >
@@ -136,6 +138,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <LogServiceForm
         open={logging}
         onOpenChange={setLogging}
+        triggerRef={logTriggerRef}
         defaultMileage={
           vehicle?.status === "found" ? Number(vehicle.vehicle.currentMileage) : undefined
         }

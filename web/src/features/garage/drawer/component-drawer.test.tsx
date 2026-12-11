@@ -178,6 +178,29 @@ describe("ComponentDrawer", () => {
     expect(screen.getByRole("region", { name: "Tires and wheels" })).toHaveFocus();
   });
 
+  it("keeps Tab cycling inside the drawer", () => {
+    renderDrawer(trackedComponent());
+
+    const drawer = screen.getByRole("region", { name: "Tires and wheels" });
+    const close = screen.getByRole("button", { name: "Close component details" });
+    const editInterval = screen.getByRole("link", { name: "Edit interval" });
+
+    // From the region itself, Tab enters the first control and Shift+Tab the last.
+    fireEvent.keyDown(drawer, { key: "Tab" });
+    expect(close).toHaveFocus();
+
+    fireEvent.keyDown(drawer, { key: "Tab", shiftKey: true });
+    expect(editInterval).toHaveFocus();
+
+    // Shift+Tab from the first control wraps to the last, Tab from the last
+    // control wraps back to the first.
+    fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
+    expect(editInterval).toHaveFocus();
+
+    fireEvent.keyDown(editInterval, { key: "Tab" });
+    expect(close).toHaveFocus();
+  });
+
   it("says how many records exist beyond the page it fetched", async () => {
     const records = Array.from({ length: 5 }, (_, index) => ({
       ...record,

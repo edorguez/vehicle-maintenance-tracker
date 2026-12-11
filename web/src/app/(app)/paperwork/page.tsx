@@ -1,8 +1,9 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import type { RenewalResponse } from "@/lib/api-client";
+import { formatRecordDate } from "@/lib/format";
 import { queryKeys, RENEWAL_MUTATION_KEYS } from "@/lib/query-keys";
 import { deleteRenewalRecord, loadRenewals } from "@/features/paperwork/api";
 import { DeleteRenewalDialog } from "@/features/paperwork/delete-renewal-dialog";
@@ -24,6 +25,13 @@ export default function PaperworkPage() {
   const [deleting, setDeleting] = useState(false);
   const [deleteProblem, setDeleteProblem] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const formTriggerRef = useRef<HTMLElement | null>(null);
+  const deleteTriggerRef = useRef<HTMLElement | null>(null);
+
+  /** Remembers the control opening a dialog so closing it can restore focus. */
+  function rememberTrigger(target: RefObject<HTMLElement | null>, trigger: HTMLElement) {
+    target.current = trigger;
+  }
 
   async function confirmDelete() {
     if (deleteTarget === null) {
@@ -43,7 +51,13 @@ export default function PaperworkPage() {
     }
 
     setDeleteTarget(null);
-    setAnnouncement("Renewal deleted.");
+    // Two deletions of one type would otherwise produce the same live-region
+    // text twice, and a screen reader would stay silent the second time.
+    setAnnouncement(
+      `Deleted the ${deleteTarget.type.toLowerCase()} renewal${
+        deleteTarget.provider === null ? "" : ` from ${deleteTarget.provider}`
+      }, expiring ${formatRecordDate(deleteTarget.expiresOn)}.`,
+    );
     // The renewal leaves Needs attention with the row, so health is refreshed too.
     RENEWAL_MUTATION_KEYS.forEach((key) => {
       void queryClient.invalidateQueries({ queryKey: key });
@@ -63,7 +77,8 @@ export default function PaperworkPage() {
 
         <button
           type="button"
-          onClick={() => {
+          onClick={(event) => {
+            rememberTrigger(formTriggerRef, event.currentTarget);
             setEditing(null);
             setFormOpen(true);
           }}
@@ -92,11 +107,13 @@ export default function PaperworkPage() {
           onRetry={() => {
             void renewalsQuery.refetch();
           }}
-          onEdit={(renewal) => {
+          onEdit={(renewal, trigger) => {
+            rememberTrigger(formTriggerRef, trigger);
             setEditing(renewal);
             setFormOpen(true);
           }}
-          onDelete={(renewal) => {
+          onDelete={(renewal, trigger) => {
+            rememberTrigger(deleteTriggerRef, trigger);
             setDeleteProblem(null);
             setDeleteTarget(renewal);
           }}
@@ -112,6 +129,7 @@ export default function PaperworkPage() {
           }
         }}
         renewal={editing ?? undefined}
+        triggerRef={formTriggerRef}
       />
 
       {deleteTarget !== null ? (
@@ -119,6 +137,7 @@ export default function PaperworkPage() {
           type={deleteTarget.type}
           pending={deleting}
           problem={deleteProblem}
+          triggerRef={deleteTriggerRef}
           onOpenChange={(open) => {
             if (!open) {
               setDeleteTarget(null);

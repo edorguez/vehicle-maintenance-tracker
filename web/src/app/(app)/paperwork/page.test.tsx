@@ -59,6 +59,19 @@ const registration: RenewalResponse = {
   updatedAt: "2026-12-01T00:00:00Z",
 };
 
+/** A second policy of the same type: its button name must still be unique. */
+const secondInsurance: RenewalResponse = {
+  id: "019b0000-0000-7000-8000-000000000024",
+  type: "Insurance",
+  provider: "Second Mutual",
+  expiresOn: "2027-01-31",
+  cost: 410,
+  notes: null,
+  status: "Good",
+  createdAt: "2026-12-01T00:00:00Z",
+  updatedAt: "2026-12-01T00:00:00Z",
+};
+
 function renderPage() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
@@ -173,7 +186,11 @@ describe("PaperworkPage", () => {
     renderPage();
 
     await screen.findByRole("table");
-    fireEvent.click(screen.getByRole("button", { name: "Edit Insurance renewal" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Edit Insurance renewal from Example Mutual, expires Dec 31, 2026",
+      }),
+    );
 
     expect(screen.getByLabelText("Provider (optional)")).toHaveValue("Example Mutual");
     expect(screen.getByLabelText("Cost (USD, optional)")).toHaveValue("720");
@@ -217,7 +234,11 @@ describe("PaperworkPage", () => {
     const invalidate = vi.spyOn(client, "invalidateQueries");
 
     await screen.findByRole("table");
-    fireEvent.click(screen.getByRole("button", { name: "Delete Inspection renewal" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Delete Inspection renewal, expires Nov 30, 2026",
+      }),
+    );
 
     const dialog = screen.getByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete renewal" }));
@@ -227,7 +248,9 @@ describe("PaperworkPage", () => {
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.renewals });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.health });
-    expect(screen.getByText("Renewal deleted.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Deleted the inspection renewal, expiring Nov 30, 2026."),
+    ).toBeInTheDocument();
   });
 
   it("keeps the confirmation open and reports a failed delete", async () => {
@@ -239,7 +262,11 @@ describe("PaperworkPage", () => {
     renderPage();
 
     await screen.findByRole("table");
-    fireEvent.click(screen.getByRole("button", { name: "Delete Inspection renewal" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Delete Inspection renewal, expires Nov 30, 2026",
+      }),
+    );
 
     const dialog = screen.getByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete renewal" }));
@@ -247,5 +274,84 @@ describe("PaperworkPage", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "The renewal could not be deleted. Try again.",
     );
+  });
+
+  it("returns focus to the control that opened the form", async () => {
+    renderPage();
+
+    await screen.findByRole("table");
+    const add = screen.getByRole("button", { name: "Add paperwork" });
+    // Deliberately not focused first: the trigger comes from the click event,
+    // so a pointer click that never focused the button still restores it.
+    fireEvent.click(add);
+
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(add).toHaveFocus());
+  });
+
+  it("gives two renewals of the same type different button names", async () => {
+    loadRenewalsMock.mockResolvedValue([insurance, secondInsurance]);
+
+    renderPage();
+
+    await screen.findByRole("table");
+
+    const edits = screen.getAllByRole("button", { name: /^Edit Insurance renewal/ });
+
+    expect(edits.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Edit Insurance renewal from Example Mutual, expires Dec 31, 2026",
+      "Edit Insurance renewal from Second Mutual, expires Jan 31, 2027",
+    ]);
+    expect(
+      screen.getByRole("button", {
+        name: "Delete Insurance renewal from Second Mutual, expires Jan 31, 2027",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("announces every deletion separately, including a second one", async () => {
+    loadRenewalsMock.mockResolvedValue([inspection, insurance]);
+
+    renderPage();
+
+    await screen.findByRole("table");
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Delete Inspection renewal, expires Nov 30, 2026",
+      }),
+    );
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Delete renewal",
+      }),
+    );
+
+    expect(
+      await screen.findByText("Deleted the inspection renewal, expiring Nov 30, 2026."),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Delete Insurance renewal from Example Mutual, expires Dec 31, 2026",
+      }),
+    );
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Delete renewal",
+      }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Deleted the insurance renewal from Example Mutual, expiring Dec 31, 2026.",
+      ),
+    ).toBeInTheDocument();
   });
 });

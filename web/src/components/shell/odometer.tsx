@@ -21,8 +21,17 @@ export function Odometer({ mileage, onSave }: OdometerProps) {
 
   // An empty number input parses to 0, which would save a reading the user
   // never typed; only a whole number can be submitted.
-  const parsed = value.trim() === "" ? Number.NaN : Number(value);
+  const trimmed = value.trim();
+  const parsed = trimmed === "" ? Number.NaN : Number(value);
   const canSave = Number.isInteger(parsed);
+  // A disabled Save needs to say why it is disabled, otherwise the only feedback
+  // is a dead control.
+  const hint =
+    trimmed === ""
+      ? "Enter a reading to save."
+      : canSave
+        ? null
+        : "Whole miles only. Remove the decimal to save.";
 
   function startEditing() {
     setValue(String(mileage));
@@ -62,7 +71,8 @@ export function Odometer({ mileage, onSave }: OdometerProps) {
   if (!editing) {
     return (
       <div className="flex items-baseline gap-2">
-        <p className="font-mono text-meta text-ink" aria-label="Current mileage">
+        <p className="font-mono text-meta text-ink">
+          <span className="sr-only">Current mileage </span>
           {formatMileage(mileage)} mi
         </p>
         <button
@@ -95,9 +105,14 @@ export function Odometer({ mileage, onSave }: OdometerProps) {
             setError(null);
           }}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? "odometer-error" : undefined}
+          aria-describedby={describedBy(hint, error)}
           className="w-28 rounded-control border border-line bg-bay px-2 py-1 font-mono text-meta text-ink aria-[invalid=true]:border-alert"
         />
+        {hint ? (
+          <p id="odometer-hint" role="status" className="text-label text-ink-muted">
+            {hint}
+          </p>
+        ) : null}
       </div>
       <button
         type="submit"
@@ -121,4 +136,12 @@ export function Odometer({ mileage, onSave }: OdometerProps) {
       ) : null}
     </form>
   );
+}
+
+/** A hint explains a disabled Save; an error explains a rejected submit. */
+function describedBy(hint: string | null, error: string | null): string | undefined {
+  const ids = [hint === null ? null : "odometer-hint", error === null ? null : "odometer-error"]
+    .filter((id): id is string => id !== null);
+
+  return ids.length === 0 ? undefined : ids.join(" ");
 }

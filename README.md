@@ -385,6 +385,7 @@ compose.yaml, .env.example, .github/workflows/ci.yml
 | [`docs/decisions.md`](docs/decisions.md) | Architecture decisions and their accepted costs |
 | [`docs/security-review.md`](docs/security-review.md) | Security and code review: bounds, findings, mutations, residual risk |
 | [`docs/demo-script.md`](docs/demo-script.md) | The 5-minute video outline |
+| [`docs/release-checklist.md`](docs/release-checklist.md) | The release check: clean clone, secret-history scan, version re-check and the owner's sign-off steps |
 | [`docs/skill-sources.md`](docs/skill-sources.md) | Reviewed skill sources, pins and licenses |
 | [`CONSTRAINTS.md`](CONSTRAINTS.md) | The quality bar every commit must clear |
 | [`tasks/plan.md`](tasks/plan.md), [`tasks/todo.md`](tasks/todo.md) | The plan and the task-by-task record |

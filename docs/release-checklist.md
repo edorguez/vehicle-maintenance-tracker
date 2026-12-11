@@ -1,0 +1,261 @@
+# Release check
+
+Task 32 of `tasks/todo.md`. Run on 2026-12-10 on branch `task-32-release-check`, commit
+`27ca604`, from the repository root. Everything below was run for real; each line is a
+command with the output that proves it. Nothing here was inferred from an earlier task's
+notes.
+
+Two acceptance criteria of this task are deliberately **not** ticked and are not mine to
+tick: the secret-history row depends on the pinned scanner (proven below), while the three
+owner gates — the clean-machine result, the public repository and the 5-minute video — and
+the CI run on the pushed branch are for the owner and the orchestrator. Section 5 says
+exactly which `SPEC.md` success criteria are proven and which are not.
+
+## 1. Checks
+
+All commands run from the repository root.
+
+| Command | Result |
+|---|---|
+| `dotnet build backend/VehicleMaintenanceTracker.slnx -warnaserror` | `Build succeeded. 0 Warning(s) 0 Error(s)` |
+| `dotnet format backend/VehicleMaintenanceTracker.slnx --verify-no-changes` | clean, exit 0 |
+| `dotnet tool restore` (implicit in the build) | pinned `dotnet-ef` restored |
+| `dotnet test backend/VehicleMaintenanceTracker.slnx` | `total: 382, failed: 0, succeeded: 382, skipped: 0` |
+| `./scripts/check-domain-coverage.sh` | `Domain line coverage: 93.49% (632/676 lines), threshold 90%` |
+| `pnpm -C web lint` | exit 0, `--max-warnings=0` |
+| `pnpm -C web typecheck` | exit 0 |
+| `pnpm -C web test` | `Test Files 53 passed (53)`, `Tests 356 passed (356)` |
+| `pnpm -C web build` | exit 0, 12 prerendered routes, `ƒ Proxy (Middleware)` |
+| `pnpm -C web gen:api:check` | exit 0, committed client matches `/openapi/v1.json` |
+| `pnpm -C web e2e` | `6 passed` — twice: on the fresh clone and again after the reset |
+| `pnpm -C web a11y` | exit 0 — axe, Lighthouse, keyboard and screenshot passes (below) |
+| `dotnet list backend/VehicleMaintenanceTracker.slnx package --vulnerable --include-transitive` | “has no vulnerable packages” for all six projects |
+| `pnpm -C web audit` | `No known vulnerabilities found` |
+
+`pnpm -C web a11y` details, all against the clean-clone stack:
+
+- axe: 20 scans (every route at 1440 px and 390 px, plus the component drawer and the
+  log-service dialog) — 0 violations at any impact, so 0 serious or critical.
+- Lighthouse accessibility (pinned `lighthouse 13.8.0`): `/login` 100, `/history` 100,
+  threshold 95.
+- Keyboard: the whole reviewer path plus focus traps and focus restoration pass.
+- Responsive: 30 checks at 390, 900 and 1440 px, no horizontal scroll.
+
+Browser console on `/garage`: no errors, and the only warning is emitted by a dependency,
+not by this code — `THREE.Clock: This module has been deprecated. Please use THREE.Timer
+instead.` comes from `@react-three/fiber` (which constructs `new THREE.Clock()`); `web/src`
+never references `Clock`. `CONSTRAINTS.md` asks for no errors or warnings **from our code**,
+which holds.
+
+`three.js` is still absent from the `/login` route chunks: `/login` loads 10 scripts
+(620,740 bytes) and none contains three.js markers, while the control on `/garage` loads
+three.js in one of its 19 scripts.
+
+## 2. Clean-machine run
+
+The clone was made clean by construction rather than by cleaning: a fresh `git clone` of
+this repository into a directory outside it, with no `.env` (only `.env.example`), no
+`node_modules`, no build output and no Docker volumes from earlier tasks. The containers
+were removed first (`docker compose down -v`) so no orphaned volume or container could
+stand in for a real first run.
+
+```bash
+git clone /Users/pc/Projects/vehicle-maintenance-tracker vmt-clean   # HEAD 27ca604
+cd vmt-clean && ls -a .env                                           # No such file or directory
+docker compose up --build                                            # the README's command, unchanged
+```
+
+Result: the three containers reached `(healthy)` in dependency order and stayed up.
+
+```console
+$ docker compose ps
+vehicle-maintenance-tracker-api-1   Up 27 seconds (healthy)   127.0.0.1:8080->8080/tcp
+vehicle-maintenance-tracker-db-1    Up 33 seconds (healthy)   127.0.0.1:5432->5432/tcp
+vehicle-maintenance-tracker-web-1   Up 22 seconds (healthy)   127.0.0.1:3000->3000/tcp
+```
+
+The health and rewrite checks from the README, as written:
+
+| URL | Result |
+|---|---|
+| `http://localhost:8080/health/ready` | 200 |
+| `http://localhost:3000/api/v1/status` | `{"status":"ok","version":"1.0.0"}` |
+| `http://localhost:8080/openapi/v1.json` | 200 |
+| `http://localhost:8080/scalar` | 200 |
+| `http://localhost:3000/` | 307 → `/login` (the route guard) |
+| `http://localhost:3000/login` | 200 |
+
+The demo path, both through the UI and through the API it calls:
+
+- **UI.** `POST /auth/demo` one click from `/login` → `/garage` with the X-ray car, the
+  Parts/Fluids pill, the “Needs attention” rail showing Suspension (Needs repair), Brake
+  fluid and Tires (Overdue), Inspection (Overdue, links to Paperwork), Engine oil and
+  Battery (Due soon) and Insurance (Due soon). Hovering a mesh shows its name and status
+  (“Tires and wheels ■ Overdue”); clicking a mesh opens the drawer with its status, last
+  service, due, interval, spend, history and actions; dragging rotates, the wheel zooms;
+  the pill switches the 3D emphasis and the panel to the five fluid gauges. The whole
+  reviewer path then passes as a Playwright flow (`pnpm -C web e2e`, 6/6), including
+  logging a service and watching the tires turn Good with the cost totals.
+- **API.** On the fresh seed: `GET /vehicle/health` → summary
+  `{good:7, dueSoon:2, overdue:2, needsRepair:1, noData:1}`, exactly the statuses in
+  `docs/domain.md`; `GET /stats/costs` → `totalAllTime 2147.00`, `totalLast12Months
+  863.00`, `recordCount 10`, 12 month buckets summing to 863; `GET /renewals` →
+  Inspection Overdue, Insurance Due soon, Registration Good; `GET /catalog` → 16 keys
+  (8 part, 5 fluid, 3 untracked); `GET /service-records` → 10 records.
+
+**Reset**, as the README documents it:
+
+```bash
+docker compose down -v      # removes the containers, the database volume and the key volume
+docker compose up --build   # exit 0; all three services healthy
+```
+
+After the reset the demo account is byte-for-byte the documented seed again: the same
+`{good:7, dueSoon:2, overdue:2, needsRepair:1, noData:1}`, the seeded suspension issue
+(“Knocking noise from the front left over bumps”), $2,147.00 / $863.00 over 10 records and
+the same three renewals. A second `pnpm -C web e2e` on that reset stack passed 6/6 and left
+the seed unchanged.
+
+## 3. Secret-history scan
+
+The pinned scanner is `gitleaks 8.30.1` — the version `.github/workflows/ci.yml` sets in
+`GITLEAKS_VERSION` for `gitleaks-action`. It was run here from the official image
+`ghcr.io/gitleaks/gitleaks:v8.30.1` (a container, not an installed tool, so nothing was
+added to the repository).
+
+```console
+$ docker run --rm ghcr.io/gitleaks/gitleaks:v8.30.1 version
+v8.30.1
+
+$ docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1 \
+    git --log-opts="--all" .
+INF 167 commits scanned.
+INF scanned ~2752466 bytes (2.75 MB) in 1.04s
+INF no leaks found
+$ echo $?
+0
+```
+
+`--all` covers every ref, not just the checked-out branch, so this is the full history of
+167 commits and not the working tree.
+
+The scanner was checked against a negative control so that “no leaks found” is evidence and
+not an empty scan: a throwaway repository outside this one, with a Stripe key committed,
+produces a finding and exit code 1.
+
+```console
+$ docker run --rm -v "$CONTROL:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1 \
+    git --log-opts="--all" .
+INF 3 commits scanned.
+WRN leaks found: 1
+$ echo $?
+1
+```
+
+The scan is repeated as the last step of this task, after the commits it adds, so the count
+in the final report covers the released history.
+
+## 4. Version re-check
+
+The stack table in `SPEC.md` says its versions were checked on 2026-12-08. Compared against
+what is actually installed and built:
+
+| Area | `SPEC.md` | Installed | State |
+|---|---|---|---|
+| .NET SDK | 11 | `dotnet --version` 11.0.101 (`global.json` pins 11.0.101) | matches |
+| .NET runtime in the image | 11 | `Microsoft.AspNetCore.App 11.0.1`, `Microsoft.NETCore.App 11.0.1` | matches |
+| Node | 26 LTS | host `v26.15.0`, image `node:26-alpine` running `v26.15.0` | matches |
+| pnpm | 12.28.0 | `12.28.0` (also `packageManager` and the image build) | matches |
+| PostgreSQL | 19 | `postgres:19`, `show server_version` → `19.0` | matches |
+| EF Core / Npgsql / NamingConventions | 11.0.1 / 11.0.0 / 11.0.0 | same, resolved | matches |
+| Identity, OpenApi, Mvc.Testing | 11.0.1 | same, resolved | matches |
+| Scalar.AspNetCore | 3.4.4 | 3.4.4 | matches |
+| xunit.v3, Testcontainers.PostgreSql | 4.0.4, 4.17.0 | 4.0.4, 4.17.0 | matches |
+| Pinned coverage tool | “pinned” | `Microsoft.Testing.Extensions.CodeCoverage 18.12.0` | matches |
+| Next.js | 16.5.1 | 16.5.1 | matches |
+| React / TypeScript / Tailwind | 19.3.1 / 6.0.3 / 4.3.5 | 19.3.1 / 6.0.3 / 4.3.5 | matches |
+| three / fiber / drei | 0.187.0 / 9.8.2 / 10.7.9 | 0.187.0 / 9.8.2 / 10.7.9 | matches |
+| **@react-three/postprocessing** | **3.2.2** | **not a dependency, not imported** | **drift** |
+| gsap / @gsap/react | 3.15.1 / 2.1.2 | 3.15.1 / 2.1.2 | matches |
+| react-query / zustand / react-hook-form / zod / resolvers | 5.108.7 / 5.1.0 / 7.93.0 / 4.6.7 / 7.0.12 | same | matches |
+| radix-ui | 1.8.4 | 1.8.4 | matches |
+| @hey-api/openapi-ts | 0.99.0 | 0.99.0 | matches |
+| vitest / @testing-library/react / @playwright/test / @axe-core/playwright | 5.1.2 / 16.3.3 / 1.65.2 / 4.14.1 | same | matches |
+| Lighthouse CLI | “pinned” | `lighthouse 13.8.0` | matches |
+| Secret-history scanner | “pinned” | `gitleaks 8.30.1` | matches |
+
+**The one drift:** `SPEC.md` lists `@react-three/postprocessing 3.2.2` in the stack, but the
+package is not installed and nothing imports it. `DESIGN.md` calls bloom “subtle and
+optional”, and the shipped car uses emissive materials and edge lines instead. The spec was
+not edited to match the code — that is an owner decision. The smallest fix is to drop that
+row from the `SPEC.md` stack table; the alternative is to add the package and use bloom,
+which would change the 3D look and its draw-call budget at release time. Recorded for the
+owner, left unchanged.
+
+**Also pending:** `SPEC.md` schedules a Next.js re-check on or after 2026-12-15 (a security
+release). Today is 2026-12-10, so that re-check is not due yet; whoever submits after that
+date must repeat it.
+
+## 5. `SPEC.md` success criteria
+
+Walked one by one. Ticked in `SPEC.md` only where a command above proves it.
+
+| Criterion | State | Evidence |
+|---|---|---|
+| A clean clone runs with `docker compose up --build` and the demo works with no setup | **ticked** | Section 2: fresh clone, no `.env`, three healthy services, demo login, demo data, reset |
+| US-1 to US-13 pass | **ticked** | US-1, 2, 3, 4, 6, 7, 8, 9, 12 by the Playwright flows (`6 passed`) and the browser pass; US-5, 9, 10, 11, 13 by the API walk below; every endpoint by the 382-test backend suite (success, CSRF, auth, ownership, validation) |
+| Demo data shows all five statuses | **ticked** | `{good:7, dueSoon:2, overdue:2, needsRepair:1, noData:1}` on a fresh volume, in the rail and in the panel, and the seeded assertions in the integration suite |
+| 3D stage holds about 60 fps for a 10-second idle sample on the recorded test laptop/browser, stays under 150 draw calls, and remains usable without WebGL and with reduced motion | **ticked for this machine** | Measured in the browser on the clean-clone stack: 10.01 s, 601 frames, **60.06 fps**, average frame 16.65 ms, p95 17.3 ms, worst 17.7 ms, **43 draw calls per frame** (`drawElements`/`drawArrays` counted per frame), canvas 1067×434, `ANGLE (Apple, ANGLE Metal Renderer: Apple M4)`. Without WebGL the stage is replaced by a message and the whole panel works (a row still opens the drawer with history). With `prefers-reduced-motion: reduce` the entrance is skipped, idle rotation stops, and drag/zoom/select still work. **Record the video on this machine**, or repeat the measurement on the recording machine before relying on this tick. |
+| All checks in `CONSTRAINTS.md` pass in CI | **not ticked** | Every row passes locally (section 1), and `.github/workflows/ci.yml` runs them all, but this session cannot observe GitHub Actions: the repository is private, `gh` is not permitted here and the API answers 404. The push the orchestrator makes is what produces the run. |
+| README lets a stranger run, understand and evaluate the project | **ticked** | The README was followed literally on the clean clone: clone, `docker compose up --build`, the documented `(healthy)` output, the URL table, the demo credentials, the reset, and the local-development and check commands all matched what happened |
+| Owner approves the public repository, clean-machine result and 5-minute video | **not ticked** | Owner gate. See section 6. |
+
+### API walk behind US-5, US-9, US-10, US-11 and US-13
+
+Run against the clean-clone stack through the web origin (`localhost:3000`, so the same
+proxy, cookie and `X-CSRF` path the browser uses). Every mutation was undone.
+
+```
+US-13 odometer: PUT 60000 → 200, steering Good → Overdue; PUT 52300 → 200, steering → Good
+US-5   edit/delete: costs 2147/10 → create tires 540 → tires Good, costs 2687/11
+                   → PUT title/cost 500 → re-read confirms, costs 2647/11
+                   → DELETE 204 → tires Overdue, costs 2147/10
+US-10  interval: PUT 1000 mi → 200, intervalMiles 1000 isCustom true
+                 → DELETE → 204, back to 6000 mi / 6 months, isCustom false
+                 → PUT on untracked `seats` → 400
+US-11  renewals: POST Warranty expiring today → 201 DueSoon
+                → PUT (provider, 2099 expiry) → 200 Good → DELETE 204
+                → renewal costs still excluded from /stats/costs
+US-9   problem: seeded suspension NeedsRepair → DELETE issue 204 → Good
+                → POST issue 201 → NeedsRepair again
+```
+
+## 6. Owner checklist
+
+Work through this in order. Commands assume the repository root.
+
+1. **Clean machine.** On a machine that has only Docker, `git clone` the repository, confirm
+   there is no `.env`, run `docker compose up --build`, open <http://localhost:3000>, click
+   **Explore demo**, walk the reviewer path from `docs/demo-script.md`, then
+   `docker compose down -v`. Approve the result. This task's own clean-clone run is in
+   section 2; yours is the independent confirmation.
+2. **Video.** Record the 5-minute walkthrough from `docs/demo-script.md`, rehearse once with
+   a timer, and record on the machine measured in section 5 (or repeat that measurement on
+   the recording machine first).
+3. **Public repository.** Decide on the one version drift in section 4
+   (`@react-three/postprocessing`), then make the repository public. Nothing in the history
+   or the tree needs redacting first: `gitleaks 8.30.1 --log-opts="--all"` is clean, and the
+   only credentials in the repository are the development defaults in `compose.yaml`,
+   `.env.example` and the documented demo login.
+4. **CI.** Let the pushed branch run `.github/workflows/ci.yml`; a green run closes the one
+   `SPEC.md` criterion this session could not observe.
+5. **Sign-off.** Tick the remaining boxes in `SPEC.md` and in Task 32 of `tasks/todo.md`, and
+   the checkpoint after Task 32.
+
+## 7. Not done here, on purpose
+
+- Making the repository public, recording the video, and approving the clean machine — owner
+  gates, not a builder's call.
+- Observing the GitHub Actions run for the pushed branch — requires the push, which the
+  orchestrator does.
+- The Next.js re-check that `SPEC.md` schedules for on or after 2026-12-15 — not due yet.

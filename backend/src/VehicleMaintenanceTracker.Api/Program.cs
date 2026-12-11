@@ -94,6 +94,22 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.SameSite = SameSiteMode.Strict;
     options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
     options.Cookie.Path = "/";
+
+    // docs/api.md: authentication failures return 401 and API requests are never
+    // redirected to an HTML login page. The cookie handler's defaults answer a
+    // challenge with Identity's /Account/Login path in Location, which would
+    // advertise a page that does not exist and leak the internal API host through
+    // the web proxy. Answer with the bare status instead.
+    options.Events.OnRedirectToLogin = context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return Task.CompletedTask;
+    };
+    options.Events.OnRedirectToAccessDenied = context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return Task.CompletedTask;
+    };
 });
 
 builder.Services.Configure<AuthRateLimitingOptions>(

@@ -152,8 +152,8 @@ $ echo $?
 1
 ```
 
-The scan is repeated as the last step of this task, after the commits it adds, so the count
-in the final report covers the released history:
+The scan was repeated after the documentation commits this task adds, and later runs scan
+later commits too — CI runs the same `gitleaks 8.30.1` over the full history on every push:
 
 ```console
 $ docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1 \

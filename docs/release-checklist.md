@@ -42,7 +42,7 @@ All commands run from the repository root.
 - Keyboard: the whole reviewer path plus focus traps and focus restoration pass.
 - Responsive: 30 checks at 390, 900 and 1440 px, no horizontal scroll.
 
-That command was re-run from a fresh clone of this commit with
+That command was re-run from a fresh clone of this branch with
 `docker compose up --build --detach --wait` and the pinned Chrome channel — exactly what the
 `a11y` job in `.github/workflows/ci.yml` now does — and passed again: 20 axe scans with 0
 violations, Lighthouse 100 / 100, exit 0.
@@ -160,7 +160,7 @@ $ echo $?
 ```
 
 The scan is repeated at the tip of this branch after this task's commits, and that is the
-release evidence: `gitleaks 8.30.1` over `--all` reports “178 commits scanned”, “no leaks
+release evidence: `gitleaks 8.30.1` over `--all` reports “179 commits scanned”, “no leaks
 found” and exit code 0 (2026-12-10). The workflow is not a full-history gate on its own:
 `.github/workflows/ci.yml` runs the pinned scanner on every pull request and on `main`, and
 the `secrets` job scans the commits in that change — hence the full-history run here.

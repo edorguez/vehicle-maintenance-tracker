@@ -508,7 +508,7 @@ Fresh-session review with security and code-review skills.
 - [x] Dependency audit is clean or every finding is explained and owner-approved
 - [x] No skipped tests or weakened checks
 
-**Review fixes:** the Next.js proxy now guards every signed-in route, unauthenticated API responses no longer advertise `/Account/Login` in `Location` (which leaked the internal `api:8080` host through the proxy), and the demo options no longer claim the demo is off by default. Mutation checks proved the CSRF, cookie, lockout, rate-limit and ownership tests fail when the behaviour breaks. Full record in `docs/security-review.md`.
+**Review fixes:** the Next.js proxy now guards every signed-in route (the test derives the routes from `web/src/app/`), and unauthenticated API responses no longer advertise `/Account/Login` in `Location`, which leaked the internal `api:8080` host through the proxy. Mutation checks proved the CSRF, cookie, lockout, rate-limit and ownership tests fail when the behaviour breaks. The review ran in the Task 30 session on `opencode-go/deepseek-v4.1-flash`, the only permitted model per `AGENTS.md` rule 10, not the `opencode-go/kimi-k3.1-pro` named in the Verification line. Full record in `docs/security-review.md`.
 
 **Verification:** `opencode-go/kimi-k3.1-pro` review; `dotnet list backend/VehicleMaintenanceTracker.slnx package --vulnerable`; `pnpm -C web audit`
 **Dependencies:** 29

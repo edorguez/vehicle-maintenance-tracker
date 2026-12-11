@@ -59,7 +59,7 @@ bite?"). `security-and-hardening`, `code-review-and-quality`, `dotnet-webapi` an
   costs aggregate with `GROUP BY` in PostgreSQL; record listing pages with a
   bounded `pageSize` and a stable unique order; a single `ExecuteUpdate` raises the
   odometer (race-safe) instead of read-modify-write.
-- **Tests.** 382 backend tests and 355 web tests pass, none skipped; the mutation
+- **Tests.** 382 backend tests and 356 web tests pass, none skipped; the mutation
   results below show the security assertions fail when the behaviour is broken.
 
 ## Findings fixed
@@ -76,9 +76,10 @@ held only after a flash of the signed-in shell. No user data was exposed: every
 screen reads through the API, which enforces the cookie.
 
 **After:** every signed-in route from `SPEC.md` is in the matcher and answers
-`307 → /login` before anything renders. `web/src/proxy.test.ts` now asserts the
-matcher equals the route set exactly (a new route that nobody guards fails the
-test) and that `/login` and `/register` stay public.
+`307 → /login` before anything renders. `web/src/proxy.test.ts` walks
+`src/app/(app)` for `page.tsx` files and fails for any route no matcher entry
+covers (nested pages need a `/<path>/:path*` entry), so adding a page without
+guarding it turns the suite red; `/login` and `/register` must stay uncovered.
 
 ### F2 — Unauthenticated API requests advertised an HTML login page (low)
 
@@ -94,13 +95,17 @@ gets a 401 ProblemDetails with no `Location`, for every route and content type.
 `AuthSessionTests.ProtectedEndpoint_WhenSignedOut_Returns401WithoutAnHtmlLoginRedirect`
 fails on the old behaviour and passes now.
 
-### F3 — A security comment claimed the demo account was off by default (documentation)
+### F3 — A documentation "fix" that was itself wrong (documentation)
 
-`DemoOptions` said "the demo stays off until a stack sets `Demo:Enabled`", while
-`appsettings.json` sets it to `true` (as `compose.yaml` does, and as `SPEC.md`
-requires for the one-command run). The comment described a control that does not
-exist, which matters because the owner may cite it in an interview. The comment now
-states the real behaviour and how to turn the demo off.
+The original `DemoOptions` summary said the demo stays off until a stack sets
+`Demo:Enabled`. That was accurate: `Enabled` defaults to `false`, the base
+`appsettings.json` has no `Demo` section, and only `appsettings.Development.json`
+(the Development environment) and `compose.yaml` set it. The first round of this
+review misread those two files and replaced a correct comment with a false one
+("`appsettings.json` enables the demo"). Fix round 1 restored the original claim
+and names the two files that enable the demo, so the comment describes the real
+configuration; it is kept in this record because a review that quietly deletes its
+own mistake is not evidence.
 
 ## Deliberately left, with the reasoning
 
@@ -108,9 +113,9 @@ states the real behaviour and how to turn the demo off.
 |---|---|
 | Login timing differs for a known account (~28 ms, password hash) and an unknown one (~4 ms) | `POST /auth/register` returns the documented `409` for a duplicate email, so account existence is already observable by contract; a dummy hash would add work without closing a channel the contract opens. The response body is identical and attempts are rate limited per account and process-wide. |
 | Logout clears the cookie but does not revoke a copied ticket | Cookie authentication has no server-side ticket store; the ticket expires on its own and the security stamp is revalidated periodically. A revocation requirement belongs to a real deployment (ticket store or stamp rotation on sign-out), not V1's local scope. |
-| `AuthAttemptLimiter` keeps one fixed-window partition per account email for the process lifetime | The process-wide budget (120 requests/minute) bounds how fast partitions can be created; the alternative is a hand-built expiring dictionary that duplicates framework machinery. Single local instance only (`docs/decisions.md` #15). |
+| `AuthAttemptLimiter` keeps one fixed-window partition per account email for the process lifetime | The process-wide budget (120 requests/minute) bounds how fast partitions can be created; the alternative is a hand-built expiring dictionary that duplicates framework machinery. V1 is local Docker only (`SPEC.md` > Out of scope, "Online deployment"), so one process serves the stack and an in-memory limiter is sufficient. |
 | `X-Powered-By: Next.js` and `Server: Kestrel` are visible | Framework name only, no version; the header list in `SPEC.md` is met and adding more is out of scope. |
-| The demo account is seeded by default (`appsettings.json`, `compose.yaml`) | US-1 needs it for the one-command run; `docs/decisions.md` #15 scopes the shared mutable demo to local use; F3 fixed the comment that overstated the control. |
+| The demo account is seeded in local runs (`appsettings.Development.json`, `compose.yaml`); `DemoOptions.Enabled` defaults to `false` and the base `appsettings.json` leaves it off | US-1 needs it for the one-command run, and `docs/decisions.md` #15 scopes the shared mutable demo to local use. |
 | Registration answers `409` for an existing email | Documented contract (`docs/api.md`), and rate limited. |
 | CSP is `frame-ancestors 'none'` only | Exactly what `SPEC.md` mandates; the app loads no third-party script and a broader policy was not approved. |
 | Suppressions in generated output: `#pragma warning disable 612, 618` in EF migrations, two `eslint-disable-next-line` lines in `src/lib/api` | Generator-owned. Hand-editing them would be undone by `dotnet ef` / `gen:api:check`; the generated client is otherwise excluded from lint with a written reason in `eslint.config.mjs`. No product source carries a suppression, skip or `any`. |
@@ -129,6 +134,7 @@ the tests that caught them:
 | Issue lookup drops the owner join | `IssueApiTests` | `DeleteIssue_ForAnotherUsersIssue_Returns404` failed |
 | Per-account login key → one shared key | `AuthRateLimitTests` | `CredentialRateLimit_GivesEachAccountItsOwnBucket` failed |
 | Record lookup drops the vehicle predicate | record read/update/delete tests | `Get_ForAnotherUsersRecord_Returns404`, `Update_ForAnotherUsersRecord_Returns404AndLeavesItUnchanged`, `Delete_ForAnotherUsersRecord_Returns404AndLeavesItInPlace` failed |
+| Two pages added under `src/app/(app)` (`temp-check`, `history/[id]`) with no matcher entry | `src/proxy.test.ts` | the route-coverage test failed with `expected [ '/history/[id]', '/temp-check' ] to deeply equal []`; both files were removed and the suite went green |
 
 ## Evidence
 
@@ -136,7 +142,7 @@ the tests that caught them:
 dotnet build backend/VehicleMaintenanceTracker.slnx -warnaserror   → 0 warnings, 0 errors
 dotnet format backend/VehicleMaintenanceTracker.slnx --verify-no-changes → clean (exit 0)
 dotnet test backend/VehicleMaintenanceTracker.slnx                → 382 passed, 0 failed, 0 skipped
-pnpm -C web lint / typecheck / test / build                       → 0 warnings; 355 tests passed
+pnpm -C web lint / typecheck / test / build                       → 0 warnings; 356 tests passed
 pnpm -C web gen:api:check                                         → no diff
 dotnet list backend/VehicleMaintenanceTracker.slnx package --vulnerable
 dotnet list backend/VehicleMaintenanceTracker.slnx package --vulnerable --include-transitive

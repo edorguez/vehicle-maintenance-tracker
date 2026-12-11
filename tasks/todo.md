@@ -483,15 +483,15 @@ Check 390, 900 and 1440 px, keyboard and screen-reader basics, axe on every rout
 **Files likely touched:** components and features (fixes only)
 **Scope:** M · **Model:** `opencode-go/kimi-k3.1-pro`
 
-## [ ] Task 29: End-to-end tests
+## [x] Task 29: End-to-end tests
 
 The three Playwright flows plus reload, API restart and sign-out, using isolated state.
 
 **Acceptance criteria:**
-- [ ] Pass twice in a row on fresh stacks
-- [ ] Registration uses unique emails
-- [ ] Demo reset is explicit; mutable demo state is never assumed across runs
-- [ ] Run in CI
+- [x] Pass twice in a row on fresh stacks
+- [x] Registration uses unique emails
+- [x] Demo reset is explicit; mutable demo state is never assumed across runs
+- [x] Run in CI
 
 **Verification:** `pnpm -C web e2e`; CI run
 **Dependencies:** 28

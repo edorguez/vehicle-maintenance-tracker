@@ -20,6 +20,26 @@ public sealed class AuthSessionTests(AuthDatabaseFixture database)
     }
 
     [Fact]
+    public async Task ProtectedEndpoint_WhenSignedOut_Returns401WithoutAnHtmlLoginRedirect()
+    {
+        using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);
+        await factory.MigrateDatabaseAsync();
+        using var client = AuthTestClient.Create(factory);
+
+        using var response = await client.GetAsync(
+            "/api/v1/vehicle", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+
+        // docs/api.md: "API requests are never redirected to an HTML login page."
+        // A 401 that still advertises Identity's /Account/Login path in Location
+        // breaks that promise and leaks the internal host through the web proxy.
+        Assert.False(
+            response.Headers.Contains("Location"),
+            $"Unexpected Location header: {response.Headers.Location}");
+    }
+
+    [Fact]
     public async Task Me_ReturnsTheSignedInAccountOnly()
     {
         using var factory = new TestApiFactory(database.ConnectionString, database.KeysPath);

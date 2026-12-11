@@ -139,11 +139,14 @@ Browser ──> web (Next.js :3000) ──/api/* rewrite──> api (ASP.NET Cor
   Domain has no package references at all; `Api` references Infrastructure only to wire
   dependency injection. Aggregates are `Vehicle` (with interval overrides and issues),
   `ServiceRecord` and `Renewal`; value objects `Money`, `Mileage`, `ServiceInterval`; the health
-  rules live in the pure `HealthCalculator`. Use cases are plain classes — no MediatR, one
-  repository per aggregate.
-- **Status is derived.** `GET /vehicle/health` loads the vehicle, its interval overrides and
-  issues, and the latest service point per component, then evaluates each tracked component.
-  Nothing caches a status, so no screen can show a stale one.
+  rules live in the pure `HealthCalculator`. Use cases are plain classes — no MediatR — and the
+  repositories are hand-written per aggregate, plus one for health and one for cost stats; there
+  is no generic repository.
+- **Status is derived.** `GET /vehicle/health` issues a fixed set of queries — the vehicle, every
+  service entry with the components it covered, the issues, the interval overrides and the
+  renewals — then picks each component's latest service point in memory and evaluates all 16
+  catalog keys (an untracked key has no interval, so it gets no status). Nothing caches a status,
+  so no screen can show a stale one.
 - **Ownership is implicit.** No endpoint accepts a vehicle or user id; it comes from the signed-in
   account's cookie, and a record belonging to another account is indistinguishable from a missing
   one (404).
@@ -254,7 +257,7 @@ The short version of [`docs/decisions.md`](docs/decisions.md):
 | Untracked components stay selectable in 3D and the list | The car and the list never disagree about what exists | They show "Untracked", not a health estimate |
 | The demo account is shared and mutable | One-command deterministic data without sign-up | Unsuitable for a public instance without per-visitor reset |
 | TypeScript 6.0.3, ESLint 9, React 19.3.x | Peer dependency limits of `typescript-eslint`, `eslint-config-next` and React Three Fiber 9 | Pinned behind the newest until that toolchain catches up |
-| .NET 11 (STS) rather than .NET 10 (LTS) | The requested latest stack; supported to November 2028 | A shorter support window than LTS |
+| .NET 11 (STS) rather than .NET 10 (LTS) | The requested latest stack. STS is supported for two years, so .NET 11 (released 10 November 2026) ends support on 14 November 2028 — the same day as .NET 10 LTS | Two years of support, not three |
 | Costs use the current UTC month plus the previous 11 | 12 buckets and the 12-month total stay mutually consistent | Not a rolling 365-day window |
 
 Service intervals are maintenance **estimates**, not sensor readings: the UI says "Check your
@@ -302,8 +305,11 @@ third-party skill bodies are not redistributed:
 
 - [`opencode.json`](opencode.json) pins the model (`opencode-go/deepseek-v4.1-flash`) and the
   `chrome-devtools-mcp@1.16.0` browser tool, with an isolated browser profile and telemetry off.
-- [`AGENTS.md`](AGENTS.md) maps each kind of work to the skills that govern it, and states the
-  rules the agents follow: one task at a time, verify with real commands, never weaken a test.
+- [`AGENTS.md`](AGENTS.md) maps each kind of work to the skills that govern it and sets its
+  working rules: one task from `tasks/todo.md` at a time, verify with real commands and show their
+  output, and stop at every checkpoint for the owner. Skipping, deleting or weakening a test is
+  forbidden by `SPEC.md` > Boundaries, and `CONSTRAINTS.md` forbids lowering a threshold or
+  silencing a check without the owner's approval.
 - [`scripts/setup-skills.sh`](scripts/setup-skills.sh) installs the reviewed skills from five
   upstream repositories at **pinned commits** into `.agents/skills/`, which is git-ignored; the
   pins are recorded in `skills-lock.json`.

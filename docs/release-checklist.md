@@ -7,7 +7,7 @@ task's notes.
 
 Which task boxes this closes: the secret-history box is ticked on the scan in section 3.
 The other four stay unticked — the first because three `SPEC.md` criteria remain outside this
-build (the 3D sample on the machine the video is recorded on, a CI run on the pushed branch,
+build (the 3D sample on the machine the video is recorded on, a CI run on the pull request,
 and the owner's sign-off), and the other three are the owner's gates: the clean-machine
 result, the public repository and the video. Section 5 says exactly which `SPEC.md` success
 criteria are proven and which are not.
@@ -160,7 +160,7 @@ $ echo $?
 ```
 
 The scan is repeated at the tip of this branch after this task's commits, and that is the
-release evidence: `gitleaks 8.30.1` over `--all` reports “177 commits scanned”, “no leaks
+release evidence: `gitleaks 8.30.1` over `--all` reports “178 commits scanned”, “no leaks
 found” and exit code 0 (2026-12-10). The workflow is not a full-history gate on its own:
 `.github/workflows/ci.yml` runs the pinned scanner on every pull request and on `main`, and
 the `secrets` job scans the commits in that change — hence the full-history run here.

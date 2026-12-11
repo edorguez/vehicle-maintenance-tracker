@@ -121,32 +121,35 @@ export async function listRecords(
   return (await response.json()) as ServiceRecordPage;
 }
 
-/** docs/api.md: DELETE answers 204; 404 means it is already gone. */
+/**
+ * docs/api.md: DELETE /service-records/{id} answers 204. The caller lists the
+ * ids it is about to delete in the same serial worker, so a 404 is a wrong path
+ * or ownership rather than a concurrent delete and is reported, not swallowed.
+ */
 export async function deleteRecord(
   request: APIRequestContext,
   id: string,
 ): Promise<void> {
-  const response = await request.delete(`/api/v1/service-records/${id}`, {
-    headers: CSRF,
-  });
-
-  if (response.status() !== 204 && response.status() !== 404) {
-    throw new Error(
-      `DELETE /service-records/${id} returned ${response.status()}: ${await response.text()}`,
-    );
-  }
+  await expectStatus(
+    await request.delete(`/api/v1/service-records/${id}`, { headers: CSRF }),
+    204,
+    `DELETE /service-records/${id}`,
+  );
 }
 
-/** docs/api.md: DELETE /issues/{id} answers 204; 404 means it is already gone. */
+/**
+ * docs/api.md: DELETE /vehicle/issues/{id} answers 204. A 404 here means the
+ * path or the ownership is wrong, not that the issue is gone: the only caller
+ * reads the id from a health response in the same serial worker and does not
+ * race another delete, so the helper lets a 404 fail loudly.
+ */
 export async function deleteIssue(
   request: APIRequestContext,
   id: string,
 ): Promise<void> {
-  const response = await request.delete(`/api/v1/issues/${id}`, { headers: CSRF });
-
-  if (response.status() !== 204 && response.status() !== 404) {
-    throw new Error(
-      `DELETE /issues/${id} returned ${response.status()}: ${await response.text()}`,
-    );
-  }
+  await expectStatus(
+    await request.delete(`/api/v1/vehicle/issues/${id}`, { headers: CSRF }),
+    204,
+    `DELETE /vehicle/issues/${id}`,
+  );
 }

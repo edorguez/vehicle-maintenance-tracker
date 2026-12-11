@@ -162,16 +162,16 @@ The video script lives in [`docs/demo-script.md`](docs/demo-script.md). This is 
 | Time | Show | Say |
 |------|------|-----|
 | 0:00–0:30 | Login page | The problem, and the idea: see your car's health, keep every job |
-| 0:30–2:30 | Explore demo, sweep, rotate, hover, click tires, log a service, red → green, untracked parts, fluids pill, history, costs, Inspection paperwork | The reviewer path from `SPEC.md` |
-| 2:30–3:30 | Folder structure, `HealthCalculator` and its tests, one integration test | Architecture and why status is calculated, not stored; costs use service records only |
-| 3:30–4:30 | `SPEC.md`, `tasks`, OpenCode session, a review finding | Spec Driven Development: what you decided, what AI did, what you caught and fixed |
+| 0:30–2:30 | Explore demo, sweep, rotate, hover, click tires, log a service, red → green, untracked parts, fluids pill, history, costs, Inspection paperwork | The reviewer path from SPEC.md |
+| 2:30–3:30 | Folder structure, HealthCalculator and its tests, one integration test | Architecture and why status is calculated, not stored; costs use service records only |
+| 3:30–4:30 | SPEC.md, tasks, OpenCode session, a review finding | Spec Driven Development: what you decided, what AI did, what you caught and fixed |
 | 4:30–5:00 | `docker compose up`, the green GitHub Actions run | Trade-offs, next steps (Vercel + AWS, multi-car, AI-assisted entry) |
 
 To rehearse without a video, follow that path in the running app: **Explore demo** → the
-diagnostic sweep colours all 13 components → drag to rotate, scroll to zoom, hover a part for its
-name and status → click the red tires (May 2026, 45,200 mi) → **Log service** → save → the tires
-turn green and the cost totals count up → switch to **Fluids** → **History** → **Costs** →
-**Paperwork**.
+diagnostic sweep colours the parts and fluids in front-to-back order (the shell keeps its scan
+look) → drag to rotate, scroll to zoom, hover a part for its name and status → click the red tires
+(May 2026, 45,200 mi) → **Log service** → save → the tires turn green and the cost totals count up
+→ switch to **Fluids** → **History** → **Costs** → **Paperwork**.
 
 ## Testing
 
@@ -322,12 +322,12 @@ Run the database in Docker and the app on your machine, with hot reload:
 ```bash
 # Toolchain: .NET 11 SDK (global.json pins 11.0.101), Node 26 LTS, pnpm 12.28.0
 docker compose up -d db
-dotnet run --project backend/src/VehicleMaintenanceTracker.Api      # http://localhost:8080
-pnpm -C web install && pnpm -C web dev                              # http://localhost:3000
+dotnet run --project backend/src/VehicleMaintenanceTracker.Api      # http://localhost:5244
+pnpm -C web install
+API_INTERNAL_URL=http://localhost:5244 pnpm -C web dev              # http://localhost:3000
 ```
 
-`appsettings.Development.json` points at the compose database and enables the demo account, and
-the web dev server rewrites `/api/*` to `http://localhost:8080` by default.
+`dotnet run` uses the API's `http` launch profile, so it listens on **5244** (`Properties/launchSettings.json`) rather than the container's 8080. `appsettings.Development.json` points the API at the compose database and enables the demo account, and the rewrites are fixed at start time, so the dev server needs `API_INTERNAL_URL` — with the default it would proxy to `http://localhost:8080` and answer 500.
 
 Useful commands:
 

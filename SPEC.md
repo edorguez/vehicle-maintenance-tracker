@@ -250,7 +250,7 @@ Domain logic is written test-first. Domain line coverage is enforced at ≥90%. 
 - [x] A clean clone runs with `docker compose up --build` and the demo works with no setup
 - [x] US-1 to US-13 pass
 - [x] Demo data shows all five statuses
-- [x] 3D stage holds about 60 fps for a 10-second idle sample on the recorded test laptop/browser, stays under 150 draw calls, and remains usable without WebGL and with reduced motion
+- [ ] 3D stage holds about 60 fps for a 10-second idle sample on the recorded test laptop/browser, stays under 150 draw calls, and remains usable without WebGL and with reduced motion
 - [ ] All checks in `CONSTRAINTS.md` pass in CI
 - [x] README lets a stranger run, understand and evaluate the project
 - [ ] Owner approves the public repository, clean-machine result and 5-minute video

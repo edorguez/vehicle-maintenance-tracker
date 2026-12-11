@@ -6,10 +6,11 @@ line is a command with the output that proves it. Nothing here was inferred from
 task's notes.
 
 Which task boxes this closes: the secret-history box is ticked on the scan in section 3.
-The other four stay unticked — the first because two `SPEC.md` criteria remain outside this
-build (a CI run on the pushed branch, and the owner's sign-off), and the other three are the
-owner's gates: the clean-machine result, the public repository and the video. Section 5 says
-exactly which `SPEC.md` success criteria are proven and which are not.
+The other four stay unticked — the first because three `SPEC.md` criteria remain outside this
+build (the 3D sample on the machine the video is recorded on, a CI run on the pushed branch,
+and the owner's sign-off), and the other three are the owner's gates: the clean-machine
+result, the public repository and the video. Section 5 says exactly which `SPEC.md` success
+criteria are proven and which are not.
 
 ## 1. Checks
 
@@ -41,6 +42,11 @@ All commands run from the repository root.
 - Keyboard: the whole reviewer path plus focus traps and focus restoration pass.
 - Responsive: 30 checks at 390, 900 and 1440 px, no horizontal scroll.
 
+That command was re-run from a fresh clone of this commit with
+`docker compose up --build --detach --wait` and the pinned Chrome channel — exactly what the
+`a11y` job in `.github/workflows/ci.yml` now does — and passed again: 20 axe scans with 0
+violations, Lighthouse 100 / 100, exit 0.
+
 Browser console on `/garage`: no errors, and the only warning is emitted by a dependency,
 not by this code — `THREE.Clock: This module has been deprecated. Please use THREE.Timer
 instead.` comes from `@react-three/fiber` (which constructs `new THREE.Clock()`); `web/src`
@@ -60,9 +66,9 @@ were removed first (`docker compose down -v`) so no orphaned volume or container
 stand in for a real first run.
 
 ```bash
-git clone /Users/pc/Projects/vehicle-maintenance-tracker vmt-clean   # HEAD 27ca604
-cd vmt-clean && ls -a .env                                           # No such file or directory
-docker compose up --build                                            # the README's command, unchanged
+git clone <path-to-your-checkout> vmt-clean                            # HEAD 27ca604
+cd vmt-clean && ls -a .env                                             # No such file or directory
+docker compose up --build                                              # the README's command, unchanged
 ```
 
 Result: the three containers reached `(healthy)` in dependency order and stayed up.
@@ -137,7 +143,8 @@ $ echo $?
 ```
 
 `--all` covers every ref, not just the checked-out branch, so this is the full history of
-167 commits and not the working tree.
+167 commits and not the working tree. That run was taken on 2026-12-10 before this task's
+own commits; the run at the tip of the branch is quoted at the end of this section.
 
 The scanner was checked against a negative control so that “no leaks found” is evidence and
 not an empty scan: a throwaway repository outside this one, with a Stripe key committed,
@@ -152,18 +159,11 @@ $ echo $?
 1
 ```
 
-The scan was repeated after the documentation commits this task adds, and later runs scan
-later commits too — CI runs the same `gitleaks 8.30.1` over the full history on every push:
-
-```console
-$ docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1 \
-    git --log-opts="--all" .
-INF 170 commits scanned.
-INF scanned ~2769744 bytes (2.77 MB) in 920ms
-INF no leaks found
-$ echo $?
-0
-```
+The scan is repeated at the tip of this branch after this task's commits, and that is the
+release evidence: `gitleaks 8.30.1` over `--all` reports “177 commits scanned”, “no leaks
+found” and exit code 0 (2026-12-10). The workflow is not a full-history gate on its own:
+`.github/workflows/ci.yml` runs the pinned scanner on every pull request and on `main`, and
+the `secrets` job scans the commits in that change — hence the full-history run here.
 
 ## 4. Version re-check
 
@@ -215,8 +215,8 @@ Walked one by one. Ticked in `SPEC.md` only where a command above proves it.
 | A clean clone runs with `docker compose up --build` and the demo works with no setup | **ticked** | Section 2: fresh clone, no `.env`, three healthy services, demo login, demo data, reset |
 | US-1 to US-13 pass | **ticked** | US-1, 2, 3, 4, 6, 7, 8, 9, 12 by the Playwright flows (`6 passed`) and the browser pass; US-5, 9, 10, 11, 13 by the API walk below; every endpoint by the 382-test backend suite (success, CSRF, auth, ownership, validation) |
 | Demo data shows all five statuses | **ticked** | `{good:7, dueSoon:2, overdue:2, needsRepair:1, noData:1}` on a fresh volume, in the rail and in the panel, and the seeded assertions in the integration suite |
-| 3D stage holds about 60 fps for a 10-second idle sample on the recorded test laptop/browser, stays under 150 draw calls, and remains usable without WebGL and with reduced motion | **ticked for this machine** | Measured in the browser on the clean-clone stack: 10.01 s, 601 frames, **60.06 fps**, average frame 16.65 ms, p95 17.3 ms, worst 17.7 ms, **43 draw calls per frame** (`drawElements`/`drawArrays` counted per frame), canvas 1067×434, `ANGLE (Apple, ANGLE Metal Renderer: Apple M4)`. Without WebGL the stage is replaced by a message and the whole panel works (a row still opens the drawer with history). With `prefers-reduced-motion: reduce` the entrance is skipped, idle rotation stops, and drag/zoom/select still work. **Record the video on this machine**, or repeat the measurement on the recording machine before relying on this tick. |
-| All checks in `CONSTRAINTS.md` pass in CI | **not ticked** | Every row passes locally (section 1), and `.github/workflows/ci.yml` runs them all, but this session cannot observe GitHub Actions: the repository is private, `gh` is not permitted here and the API answers 404. The push the orchestrator makes is what produces the run. |
+| 3D stage holds about 60 fps for a 10-second idle sample on the recorded test laptop/browser, stays under 150 draw calls, and remains usable without WebGL and with reduced motion | **not ticked** | The measurement and both fallbacks hold on this machine: 10.01 s, 601 frames, **60.06 fps**, average frame 16.65 ms, p95 17.3 ms, worst 17.7 ms, **43 draw calls per frame** (`drawElements`/`drawArrays` counted per frame), canvas 1067×434, `ANGLE (Apple, ANGLE Metal Renderer: Apple M4)`; without WebGL the stage is replaced by a message and the whole panel still works (a row opens the drawer with its history); under `prefers-reduced-motion: reduce` the entrance is skipped, idle rotation stops, and drag/zoom/select still work. The criterion names the machine the video is recorded on, and no recording exists yet, so it stays unticked until the video is made on the measured machine — record there, or repeat the measurement on the recording machine first. |
+| All checks in `CONSTRAINTS.md` pass in CI | **not ticked** | No run for this branch is observable from here: the repository is private, `gh` is not permitted in this session and `api.github.com` answers 404. Opening the pull request is what produces the run. The gap this row used to describe was real and is closed: an `a11y` job was added to `.github/workflows/ci.yml`, so CI now runs the build (warnings as errors), format, the 382-test suite, the domain-coverage gate, web lint/typecheck/test/build, the generated-client check, the Playwright flows, `pnpm -C web a11y` (axe on every route and both overlays, Lighthouse on `/login` and `/history`, the keyboard reviewer path, the 390/900/1440 px checks), both dependency audits and the pinned secret scanner. CI still does not cover the rows that need a person or the recording machine: the 3D fps sample, the browser-console check, the three.js-in-`/login`-chunk inspection and the full browser check of the no-WebGL fallback (section 1), and the video. |
 | README lets a stranger run, understand and evaluate the project | **ticked** | The README was followed literally on the clean clone: clone, `docker compose up --build`, the documented `(healthy)` output, the URL table, the demo credentials, the reset, and the local-development and check commands all matched what happened |
 | Owner approves the public repository, clean-machine result and 5-minute video | **not ticked** | Owner gate. See section 6. |
 
@@ -253,19 +253,28 @@ Work through this in order. Commands assume the repository root.
    a timer, and record on the machine measured in section 5 (or repeat that measurement on
    the recording machine first).
 3. **Public repository.** Decide on the one version drift in section 4
-   (`@react-three/postprocessing`), then make the repository public. Nothing in the history
-   or the tree needs redacting first: `gitleaks 8.30.1 --log-opts="--all"` is clean, and the
-   only credentials in the repository are the development defaults in `compose.yaml`,
-   `.env.example` and the documented demo login.
-4. **CI.** Let the pushed branch run `.github/workflows/ci.yml`; a green run closes the one
-   `SPEC.md` criterion this session could not observe.
-5. **Sign-off.** Tick the remaining boxes in `SPEC.md` and in Task 32 of `tasks/todo.md`, and
-   the checkpoint after Task 32.
+   (`@react-three/postprocessing`), then make the repository public. Nothing needs redacting
+   first: the full-history scan above is clean, and the only credentials in the repository are
+   the development defaults whose job is to be obvious — the database password in
+   `compose.yaml`, the same one in
+   `backend/src/VehicleMaintenanceTracker.Api/appsettings.Development.json:9`, the placeholder
+   values in `.env.example`, and the demo password in
+   `backend/src/VehicleMaintenanceTracker.Infrastructure/Seeding/DemoOptions.cs:18`, repeated
+   in the README and `docs/domain.md`. After the flip, clone the URL the README publishes
+   (`README.md:49`) **from a machine that is not yours** and run it once — that is the
+   README criterion above, re-proved from outside the repository.
+4. **CI.** Open the pull request (or merge to `main`): the workflow runs on `pull_request` and
+   on pushes to `main`, not on a plain branch push. A green run closes the one `SPEC.md`
+   criterion this session could not observe, including the new `a11y` job.
+5. **Sign-off.** Tick the remaining boxes in `SPEC.md` — criterion 4 once the video exists on
+   the measured machine — and in Task 32 of `tasks/todo.md`, and the checkpoint after
+   Task 32.
 
 ## 7. Not done here, on purpose
 
 - Making the repository public, recording the video, and approving the clean machine — owner
   gates, not a builder's call.
-- Observing the GitHub Actions run for the pushed branch — requires the push, which the
-  orchestrator does.
+- Observing the GitHub Actions run for this branch — requires opening the pull request, which
+  the orchestrator does; the workflow runs on `pull_request` and on pushes to `main`.
 - The Next.js re-check that `SPEC.md` schedules for on or after 2026-12-15 — not due yet.
+- `SPEC.md` criterion 4's own closing step: it names the machine the video is recorded on.

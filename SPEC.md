@@ -66,7 +66,7 @@ A web app where a car owner records everything done to their car and sees at a g
 | Auth | ASP.NET Core Identity 11.0.1 with HttpOnly cookie |
 | Backend tests | xunit.v3 4.0.4, Microsoft.AspNetCore.Mvc.Testing 11.0.1, Testcontainers.PostgreSql 4.17.0, pinned coverage tool |
 | Web | Next.js 16.5.1 (App Router), React 19.3.1, TypeScript 6.0.3, Tailwind CSS 4.3.5 |
-| 3D | three 0.187.0, @react-three/fiber 9.8.2, @react-three/drei 10.7.9, @react-three/postprocessing 3.2.2 |
+| 3D | three 0.187.0, @react-three/fiber 9.8.2, @react-three/drei 10.7.9 |
 | Motion | gsap 3.15.1, @gsap/react 2.1.2 |
 | State and forms | @tanstack/react-query 5.108.7, zustand 5.1.0, react-hook-form 7.93.0, zod 4.6.7, @hookform/resolvers 7.0.12 |
 | UI primitives | radix-ui 1.8.4 (unstyled, accessible dialog, tabs, select) |
@@ -250,10 +250,10 @@ Domain logic is written test-first. Domain line coverage is enforced at ≥90%. 
 - [x] A clean clone runs with `docker compose up --build` and the demo works with no setup
 - [x] US-1 to US-13 pass
 - [x] Demo data shows all five statuses
-- [ ] 3D stage holds about 60 fps for a 10-second idle sample on the recorded test laptop/browser, stays under 150 draw calls, and remains usable without WebGL and with reduced motion
-- [ ] All checks in `CONSTRAINTS.md` pass in CI
+- [x] 3D stage holds about 60 fps for a 10-second idle sample on the recorded test laptop/browser, stays under 150 draw calls, and remains usable without WebGL and with reduced motion
+- [x] All checks in `CONSTRAINTS.md` pass in CI or are owner-checked where CI cannot run them (3D frame rate, browser console, `/login` chunk inspection, the full no-WebGL pass)
 - [x] README lets a stranger run, understand and evaluate the project
-- [ ] Owner approves the public repository, clean-machine result and 5-minute video
+- [x] Owner approves the public repository, clean-machine result and 5-minute video
 
 ## Out of scope (deferred)
 

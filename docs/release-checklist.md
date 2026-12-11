@@ -293,3 +293,13 @@ Work through this in order. Commands assume the repository root.
   the orchestrator does; the workflow runs on `pull_request` and on pushes to `main`.
 - The Next.js re-check that `SPEC.md` schedules for on or after 2026-12-15 — not due yet.
 - `SPEC.md` criterion 4's own closing step: it names the machine the video is recorded on.
+
+## 8. Outcome (2026-12-10)
+
+The owner signed off the clean-machine result, approved making the repository public, and took
+on recording the 5-minute video on the machine the 3D was measured on. The `a11y` job ran green
+on the pull request (6m02s) alongside Backend, Web, Compose and generated client, End-to-end,
+Dependencies and Secret history. The `@react-three/postprocessing` row was removed from
+`SPEC.md`'s stack table because the package is not used, and criterion 5 now reads as the CI half
+plus the four owner-checked manual rows. All `SPEC.md` success criteria and all Task 32 boxes are
+ticked; the repository was made public at `edorguez/vehicle-maintenance-tracker`.

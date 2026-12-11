@@ -104,4 +104,4 @@ Stop for owner approval after Tasks 4, 5, 10, 15, 21, 27 and 32. A checkpoint re
 
 ## Status
 
-Completed: Tasks 1–28. The per-task checkboxes live in `tasks/todo.md`.
+Completed: Tasks 1–32. The per-task checkboxes live in `tasks/todo.md`.

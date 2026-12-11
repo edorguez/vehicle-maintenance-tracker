@@ -153,7 +153,17 @@ $ echo $?
 ```
 
 The scan is repeated as the last step of this task, after the commits it adds, so the count
-in the final report covers the released history.
+in the final report covers the released history:
+
+```console
+$ docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1 \
+    git --log-opts="--all" .
+INF 170 commits scanned.
+INF scanned ~2769744 bytes (2.77 MB) in 920ms
+INF no leaks found
+$ echo $?
+0
+```
 
 ## 4. Version re-check
 

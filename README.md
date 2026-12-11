@@ -350,7 +350,7 @@ web/
   src/components/ui/                                # shared primitives
   src/lib/                                          # generated API client, motion presets, formatting
   e2e/                                              # Playwright flows
-docs/                                               # domain, api, decisions, demo script, security review, screenshots
+docs/                                               # domain, api, decisions, security review, screenshots
 tasks/                                              # plan.md, todo.md
 scripts/                                            # skills setup, domain coverage gate
 compose.yaml, .env.example, .github/workflows/ci.yml

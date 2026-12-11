@@ -160,10 +160,19 @@ $ echo $?
 ```
 
 The scan is repeated at the tip of this branch after this task's commits, and that is the
-release evidence: `gitleaks 8.30.1` over `--all` reports “179 commits scanned”, “no leaks
-found” and exit code 0 (2026-12-10). The workflow is not a full-history gate on its own:
-`.github/workflows/ci.yml` runs the pinned scanner on every pull request and on `main`, and
-the `secrets` job scans the commits in that change — hence the full-history run here.
+release evidence: `gitleaks 8.30.1` over `--all`, `no leaks found`, exit code 0, on
+2026-12-10. Each figure belongs to the commit named with it, because the scanner keeps its own
+count rather than `git rev-list`'s (`git rev-list --count 27ca604..7922d7b` is 14, while the
+scanner's total over the same range rises by 13 — it does not count the merge commit as one of
+its own):
+
+- `27ca604` — “167 commits scanned”, the tip before this task's commits;
+- `7922d7b` — “180 commits scanned”, the merge with `main`;
+- the tip after this round's commits — “181 commits scanned”.
+
+The workflow is not a full-history gate on its own: `.github/workflows/ci.yml` runs the pinned
+scanner on every pull request and on `main`, and the `secrets` job scans the commits in that
+change — hence the full-history run here.
 
 ## 4. Version re-check
 
@@ -264,11 +273,14 @@ Work through this in order. Commands assume the repository root.
    values in `.env.example`, and the demo password in
    `backend/src/VehicleMaintenanceTracker.Infrastructure/Seeding/DemoOptions.cs:18`, repeated
    in the README and `docs/domain.md`. After the flip, clone the URL the README publishes
-   (`README.md:49`) **from a machine that is not yours** and run it once — that is the
+   (`README.md:48`) **from a machine that is not yours** and run it once — that is the
    README criterion above, re-proved from outside the repository.
 4. **CI.** Open the pull request (or merge to `main`): the workflow runs on `pull_request` and
-   on pushes to `main`, not on a plain branch push. A green run closes the one `SPEC.md`
-   criterion this session could not observe, including the new `a11y` job.
+   on pushes to `main`, not on a plain branch push. A green run closes the CI half of the
+   `SPEC.md` criterion this session could not observe, including the new `a11y` job; the
+   criterion itself also asks for checks CI does not run, so closing it is the owner's wording
+   call — section 5, the "All checks in `CONSTRAINTS.md` pass in CI" row, lists exactly which
+   rows a green run covers and which five stay manual.
 5. **Sign-off.** Tick the remaining boxes in `SPEC.md` — criterion 4 once the video exists on
    the measured machine — and in Task 32 of `tasks/todo.md`, and the checkpoint after
    Task 32.

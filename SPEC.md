@@ -142,7 +142,7 @@ web/
   src/components/ui/               # shared primitives
   src/lib/                         # generated API client, motion presets, formatting
   e2e/
-docs/                              # domain, api, decisions, demo script
+docs/                              # domain, api, decisions
 tasks/                             # plan.md, todo.md
 compose.yaml, .env.example, .github/workflows/ci.yml, README.md
 ```

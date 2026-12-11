@@ -1,11 +1,10 @@
 namespace VehicleMaintenanceTracker.Infrastructure.Seeding;
 
 /// <summary>
-/// The demo account from docs/domain.md. The values are development defaults, and
-/// <c>appsettings.json</c> enables the demo the same way compose.yaml does, so the
-/// documented password belongs to a seeded account on any host that runs the API
-/// with default configuration. A host that must not expose it sets
-/// <c>Demo:Enabled=false</c>: seeding is skipped and <c>/auth/demo</c> answers 404.
+/// The demo account from docs/domain.md. The values are development defaults.
+/// <c>Enabled</c> defaults to false: only <c>appsettings.Development.json</c> (the
+/// Development environment) and compose.yaml set <c>Demo:Enabled</c>, so the
+/// documented password never exists on a host that did not ask for it.
 /// </summary>
 public sealed class DemoOptions
 {

@@ -17,8 +17,9 @@ export function proxy(request: NextRequest) {
 
 // Routes that require a session. The (app) layout redirects a signed-in account
 // without a car to /onboarding; this only rejects visitors with no cookie at all.
-// Next.js needs a literal array here; it is parsed at build time, so every signed-in
-// route from SPEC.md must be listed (proxy.test.ts fails when one is missing).
+// Next.js needs a literal array here; it is parsed at build time. proxy.test.ts
+// walks src/app/(app) and fails for any route no entry covers, so a new page cannot
+// stay unguarded; a route with nested pages needs its own "/<path>/:path*" entry.
 export const config = {
   matcher: [
     "/",

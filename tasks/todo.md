@@ -498,15 +498,17 @@ The three Playwright flows plus reload, API restart and sign-out, using isolated
 **Files likely touched:** `web/e2e/*`, `playwright.config.ts`, CI workflow
 **Scope:** M · **Model:** `opencode-go/glm-5.3`
 
-## [ ] Task 30: Security and code review
+## [x] Task 30: Security and code review
 
 Fresh-session review with security and code-review skills.
 
 **Acceptance criteria:**
-- [ ] No open critical or high findings
-- [ ] CSRF, cookies, rate limits, lockout, security headers and ownership tests pass
-- [ ] Dependency audit is clean or every finding is explained and owner-approved
-- [ ] No skipped tests or weakened checks
+- [x] No open critical or high findings
+- [x] CSRF, cookies, rate limits, lockout, security headers and ownership tests pass
+- [x] Dependency audit is clean or every finding is explained and owner-approved
+- [x] No skipped tests or weakened checks
+
+**Review fixes:** the Next.js proxy now guards every signed-in route, unauthenticated API responses no longer advertise `/Account/Login` in `Location` (which leaked the internal `api:8080` host through the proxy), and the demo options no longer claim the demo is off by default. Mutation checks proved the CSRF, cookie, lockout, rate-limit and ownership tests fail when the behaviour breaks. Full record in `docs/security-review.md`.
 
 **Verification:** `opencode-go/kimi-k3.1-pro` review; `dotnet list backend/VehicleMaintenanceTracker.slnx package --vulnerable`; `pnpm -C web audit`
 **Dependencies:** 29

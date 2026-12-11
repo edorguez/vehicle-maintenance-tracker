@@ -515,15 +515,15 @@ Fresh-session review with security and code-review skills.
 **Files likely touched:** as findings require
 **Scope:** M · **Model:** `opencode-go/kimi-k3.1-pro`
 
-## [ ] Task 31: README and docs
+## [x] Task 31: README and docs
 
 Overview, screenshots/GIF, one-command run, demo login, architecture diagram, testing, SDD workflow, trade-offs, deployment notes, skill setup and reset instructions.
 
 **Acceptance criteria:**
-- [ ] Steps verified on a clean clone
-- [ ] Claims match what exists
-- [ ] No third-party skill bodies are published
-- [ ] Video script matches `docs/demo-script.md`
+- [x] Steps verified on a clean clone
+- [x] Claims match what exists
+- [x] No third-party skill bodies are published
+- [x] Video script matches `docs/demo-script.md`
 
 **Verification:** Follow the README literally
 **Dependencies:** 30

@@ -21,7 +21,7 @@ bite?"). `security-and-hardening`, `code-review-and-quality`, `dotnet-webapi` an
 | API → PostgreSQL | IDs, filters, bodies | EF Core parameterized queries; one raw SQL statement uses an interpolated `FormattableString` (parameterized) |
 | API → browser | Stored user text | React escapes; no `dangerouslySetInnerHTML`, `innerHTML` or `eval` anywhere in `web/src` |
 | Build → product | Generated client, migrations | `gen:api:check` in CI; migrations are generated, never hand-edited |
-| Repository → public | Committed files | `.env*` gitignored except `.env.example`; gitleaks over full history in CI |
+| Repository → public | Committed files | `.env*` gitignored except `.env.example`; the pinned gitleaks version (8.30.1) runs on every pull request and on `main`; the release check scans the full history |
 
 ## What was checked and found sound
 
@@ -54,7 +54,8 @@ bite?"). `security-and-hardening`, `code-review-and-quality`, `dotnet-webapi` an
   web route and asserted in `web/src/next-config.test.ts`; no CORS policy exists;
   the `/api` rewrite is the only path to the API from the browser.
 - **Secrets.** No credentials in git history beyond the clearly labelled
-  development defaults; gitleaks runs on every change in CI.
+  development defaults; the pinned gitleaks version runs on every pull request and
+  on `main`.
 - **Queries.** Health loads four sets per vehicle and joins the rest in memory;
   costs aggregate with `GROUP BY` in PostgreSQL; record listing pages with a
   bounded `pageSize` and a stable unique order; a single `ExecuteUpdate` raises the

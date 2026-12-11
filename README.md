@@ -23,7 +23,6 @@ Then open <http://localhost:3000> and click **Explore demo**.
 - [Run it](#run-it)
 - [What you get](#what-you-get)
 - [How it works](#how-it-works)
-- [The 5-minute walkthrough](#the-5-minute-walkthrough)
 - [Testing](#testing)
 - [Spec-Driven Development](#spec-driven-development)
 - [Trade-offs](#trade-offs)
@@ -157,24 +156,6 @@ Browser ──> web (Next.js :3000) ──/api/* rewrite──> api (ASP.NET Cor
 
 The full contract is in [`docs/api.md`](docs/api.md); the rules, the catalog and the seed are in
 [`docs/domain.md`](docs/domain.md).
-
-## The 5-minute walkthrough
-
-The video script lives in [`docs/demo-script.md`](docs/demo-script.md). This is the same table:
-
-| Time | Show | Say |
-|------|------|-----|
-| 0:00–0:30 | Login page | The problem, and the idea: see your car's health, keep every job |
-| 0:30–2:30 | Explore demo, sweep, rotate, hover, click tires, log a service, red → green, untracked parts, fluids pill, history, costs, Inspection paperwork | The reviewer path from SPEC.md |
-| 2:30–3:30 | Folder structure, HealthCalculator and its tests, one integration test | Architecture and why status is calculated, not stored; costs use service records only |
-| 3:30–4:30 | SPEC.md, tasks, OpenCode session, a review finding | Spec Driven Development: what you decided, what AI did, what you caught and fixed |
-| 4:30–5:00 | `docker compose up`, the green GitHub Actions run | Trade-offs, next steps (Vercel + AWS, multi-car, AI-assisted entry) |
-
-To rehearse without a video, follow that path in the running app: **Explore demo** → the
-diagnostic sweep colours the parts and fluids in front-to-back order (the shell keeps its scan
-look) → drag to rotate, scroll to zoom, hover a part for its name and status → click the red tires
-(May 2026, 45,200 mi) → **Log service** → save → the tires turn green and the cost totals count up
-→ switch to **Fluids** → **History** → **Costs** → **Paperwork**.
 
 ## Testing
 
@@ -321,7 +302,6 @@ third-party skill bodies are not redistributed:
   `./scripts/setup-skills.sh` and gets the same reviewed revisions. There are no automatic updates;
   an update means reviewing the upstream diff, bumping the commit, regenerating the lockfile and
   re-running the gates.
-- [`START-HERE.md`](START-HERE.md) is the setup and build-loop guide used to start the project.
 
 ## Local development
 
@@ -386,7 +366,6 @@ compose.yaml, .env.example, .github/workflows/ci.yml
 | [`docs/api.md`](docs/api.md) | The v1 HTTP contract |
 | [`docs/decisions.md`](docs/decisions.md) | Architecture decisions and their accepted costs |
 | [`docs/security-review.md`](docs/security-review.md) | Security and code review: bounds, findings, mutations, residual risk |
-| [`docs/demo-script.md`](docs/demo-script.md) | The 5-minute video outline |
 | [`docs/release-checklist.md`](docs/release-checklist.md) | The release check: clean clone, secret-history scan, version re-check and the owner's sign-off steps |
 | [`docs/skill-sources.md`](docs/skill-sources.md) | Reviewed skill sources, pins and licenses |
 | [`CONSTRAINTS.md`](CONSTRAINTS.md) | The quality bar every commit must clear |

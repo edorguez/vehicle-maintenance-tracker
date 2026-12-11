@@ -246,12 +246,15 @@ Work through this in order. Commands assume the repository root.
 
 1. **Clean machine.** On a machine that has only Docker, `git clone` the repository, confirm
    there is no `.env`, run `docker compose up --build`, open <http://localhost:3000>, click
-   **Explore demo**, walk the reviewer path from `docs/demo-script.md`, then
-   `docker compose down -v`. Approve the result. This task's own clean-clone run is in
-   section 2; yours is the independent confirmation.
-2. **Video.** Record the 5-minute walkthrough from `docs/demo-script.md`, rehearse once with
-   a timer, and record on the machine measured in section 5 (or repeat that measurement on
-   the recording machine first).
+   **Explore demo**, then walk the reviewer path from `SPEC.md` > Key flows: the sweep
+   colours the parts, click the red tires, the drawer shows their history, **Log service** →
+   save, the tires turn green and the costs count up; switch to **Fluids**, then visit
+   **History**, **Costs** and **Paperwork**. Finish with `docker compose down -v`. Approve the
+   result. This task's own clean-clone run is in section 2; yours is the independent
+   confirmation.
+2. **Video.** Record the 5-minute video of that same path, rehearsing once with a timer,
+   on the machine measured in section 5 (or repeat that measurement on the recording machine
+   first).
 3. **Public repository.** Decide on the one version drift in section 4
    (`@react-three/postprocessing`), then make the repository public. Nothing needs redacting
    first: the full-history scan above is clean, and the only credentials in the repository are
